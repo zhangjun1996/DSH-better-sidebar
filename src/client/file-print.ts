@@ -3,7 +3,9 @@
  * 打印口径（写死在这里，两处工具条共用这一个实现）：
  *   1) **可见性法**，不是克隆法。点打印时只给 <body> 加一个标记类，`@media print` 里
  *      先把一切 visibility:hidden，再把打印容器及其子元素 visibility:visible，并把容器
- *      改成 position:absolute; left:0; top:0; width:100% 且放开 overflow/height/max-height。
+ *      与其到 body 之间的每一层放开 overflow/height（**自然排版**：position:static）。
+ *      第十二轮起不再用 position:absolute 搬容器（会把页面当时的滚动偏移带进纸面，裁掉正文左边），
+ *      且这些选择器一律写在 :global() 里（CSS 模块会改名，见 sidebar.module.css 的注释）。
  *      不克隆 DOM：克隆会把 CSS 模块类名对应的样式与交互态样式丢掉。
  *   2) **绝不打印 CodeMirror 的可见 DOM**。编辑器是虚拟滚动，只渲染可见行，直接印编辑器
  *      只会印出十几行。所以编辑态（纯文本/代码/jsonl，没有预览模式）走**全文纯文本兜底
@@ -34,6 +36,11 @@ export const PRINT_MARK = 'preview-print-20261211'
 export const PRINT_BODY_CLASS = 'dsh-print-file'
 export const PRINT_PLAIN_CLASS = 'dsh-print-plain'
 export const PRINT_NOTICE_CLASS = 'dsh-print-notice'
+/* round12-print-scope-20261211：打印时"放开层"与"藏 chrome"用的全局类名。
+ * 都必须是全局类名（不走 CSS 模块），否则 CSS 模块改名后样式命不中——
+ * 第十轮 c 的 `body.dsh-print-file` 就是这么失效的（整页印出来 + 正文左边被裁）。 */
+export const PRINT_OPEN_CLASS = 'dsh-print-open'
+export const PRINT_HIDE_CLASS = 'dsh-print-hide'
 
 /** 没观察到打印信号就提示的等待时间（有界，必须清）。 */
 export const PRINT_WATCHDOG_MS = 1500
@@ -57,6 +64,36 @@ export interface PrintPreviewInput {
 
 /** 正在打印的守卫：一次打印没收尾之前不再叠加第二份标记类/监听。 */
 let printing = false
+
+/* ── round12-print-scope-20261211：打印范围收紧 ─────────────────────────
+ * 用户实测（桌面 Edge + EPSON，截图 evidence-round12-print-chrome.png）暴露两处：
+ *   ① 标签栏 / 预览-编辑切换 / 工具条 / 状态文字全印到纸上；
+ *   ② 正文左边被裁（标题少了前几个字、代码行开头被切）。
+ * 根因：CSS 模块把 `body.dsh-print-file` 改名成 `body.<哈希>_dsh-print-file`，
+ * 而 JS 加的是全局类名 → 第十轮 c 那组打印规则**一条都没命中**，等于直接印整页；
+ * 整页在打印视口里还带着页面当时的横向滚动偏移，于是正文左边被切。
+ * 修法：① 选择器全部 :global()（见 sidebar.module.css）；② 打印根节点用自然排版
+ * （static，不再 absolute 搬运）；③ 根节点到 body 之间每层放开 overflow/height（.dsh-print-open）；
+ * ④ 根节点**内部**的工具条一类子树直接 display:none（.dsh-print-hide）——可见性法只隐藏不腾位置，
+ * chrome 留在正文里会留一大块空白。类名判断不写死哈希：把 CSS 模块的 `<6位>_` 前缀剥掉再比名字。 */
+
+/** CSS 模块类名前缀是构建期哈希（每次改源码都可能变），比名字时先剥掉它。 */
+function bareClassName(token: string): string {
+  return /^[A-Za-z0-9]{6}_(.+)$/.exec(token)?.[1] ?? token
+}
+
+/** 哪些子树算"界面外壳"（不该出现在纸面上）。只按剥掉哈希前缀后的**名字**判断（子串匹配，
+ *  因为类名常是 `editorToolbar` / `fileTabList` 这种组合词），所以换了构建、改了前缀也不影响。
+ *  正文容器里 markdown 渲染出来的元素是 h1/p/code 这类标记，不带 CSS 模块类名，不会被误伤。 */
+const CHROME_NAME = /toolbar|toolrow|\btabs?\b|tablist|tablabel|header|modeswitch|modetoggle|previewtoggle|toggle|switch|status|hint|note|unsaved|dirty|dot|actions|iconbutton|menubutton|breadcrumb|closebutton/i
+
+function isChromeElement(el: Element): boolean {
+  for (const token of (el.className ?? '').toString().split(/\s+/)) {
+    if (!token || token === PRINT_HIDE_CLASS || token === PRINT_OPEN_CLASS) continue
+    if (CHROME_NAME.test(bareClassName(token))) return true
+  }
+  return false
+}
 
 /** 文本量比对用的归一化：去掉所有空白再比长度（markdown 会加粗体星号、表格竖线之类）。 */
 function compactLength(text: string): number {
@@ -103,6 +140,26 @@ export function printFilePreview(input: PrintPreviewInput): boolean {
   doc.body.classList.add(PRINT_BODY_CLASS)
   root.setAttribute('data-dsh-print-target', PRINT_MARK)
 
+  // 打印根节点到 <body> 之间每一层都放开 overflow/height，并把当时的滚动偏移归零：
+  // 不归零就会印在"滚动过的位置"上，正文左边/上边被切（用户实测的第二处硬伤）。
+  const opened: Element[] = []
+  const scrolled: Array<{ el: Element; x: number; y: number }> = []
+  for (let el: Element | null = root; el !== null; el = el.parentElement) {
+    el.classList.add(PRINT_OPEN_CLASS)
+    opened.push(el)
+    scrolled.push({ el, x: el.scrollLeft, y: el.scrollTop })
+    el.scrollLeft = 0
+    el.scrollTop = 0
+  }
+  // 双保险：根节点**内部**的工具条 / 标签栏 / 状态区一类子树直接 display:none。
+  const hidden: Element[] = []
+  for (const el of Array.from(root.querySelectorAll('*'))) {
+    if (isChromeElement(el)) {
+      el.classList.add(PRINT_HIDE_CLASS)
+      hidden.push(el)
+    }
+  }
+
   let started = false
 
   const finish = (): void => {
@@ -110,6 +167,9 @@ export function printFilePreview(input: PrintPreviewInput): boolean {
     printing = false
     doc.body.classList.remove(PRINT_BODY_CLASS)
     root?.removeAttribute('data-dsh-print-target')
+    for (const el of opened) el.classList.remove(PRINT_OPEN_CLASS)
+    for (const { el, x, y } of scrolled) { el.scrollLeft = x; el.scrollTop = y }
+    for (const el of hidden) el.classList.remove(PRINT_HIDE_CLASS)
     plainNode?.remove()
     clearTimeout(watchdog)
     clearTimeout(cleaner)
