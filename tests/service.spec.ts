@@ -623,12 +623,12 @@ describe('version and feature detection (v0.12.0)', () => {
   it('reports the plugin version in lockstep with package.json', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const pkg = JSON.parse(require('node:fs').readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }
-    // 本仓库是 fork：package.json 的版本带 `+patched.N` 构建标记（dsh 接受带 build metadata 的精确版本，
-    // 插件列表里能一眼认出是我们的包），约定见 PATCHES.md「版本号约定」。
-    // 锁步本身仍然要求：去掉 `+` 之后的构建标记，必须与服务内登记的版本号一致，且标记必须写在那儿。
-    const base = pkg.version.split('+')[0]
+    // 本仓库是 fork：版本号带 `-patched.N` 预发布标记作为我们的构建标记（dsh 接受这个精确版本，
+    // 插件列表里一眼认出是我们的包；npm/pnpm 打出的 tarball 文件名也会保留它），约定见 PATCHES.md「版本号约定」。
+    // 锁步本身仍然要求：去掉标记之后的基线必须与服务内登记的版本号一致，且标记必须写在那儿。
+    const base = pkg.version.split('-')[0]
     expect(SIDEBAR_SERVICE_VERSION).toBe(base)
-    expect(pkg.version, 'fork 的构建标记必须在 package.json 上').toBe(`${base}+patched.1`)
+    expect(pkg.version, 'fork 的构建标记必须在 package.json 上').toMatch(/^\d+\.\d+\.\d+-patched\.\d+$/)
     expect(createBetterSidebarService(createSidebarStore()).version).toBe(SIDEBAR_SERVICE_VERSION)
   })
 
