@@ -2982,3 +2982,66 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* preview-print-20261211: 打印用的可见性法（全局类名，不走 CSS 模块哈希，产物里可直接 grep）。
+   口径：点打印时只给 <body> 加 .dsh-print-file；打印媒体下先让一切 visibility:hidden
+   （用 visibility 不用 display，保留布局），再把带 data-dsh-print-target 的打印根节点
+   visibility:visible、提到左上角、放开 overflow/height/max-height —— 否则长文件只印一屏。
+   不克隆 DOM：克隆会把 CSS 模块类名对应的样式与交互态样式丢掉。 */
+@media print {
+  body.dsh-print-file * {
+    visibility: hidden;
+  }
+
+  body.dsh-print-file [data-dsh-print-target],
+  body.dsh-print-file [data-dsh-print-target] * {
+    visibility: visible;
+  }
+
+  body.dsh-print-file [data-dsh-print-target] {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    overflow: visible;
+    height: auto;
+    max-height: none;
+  }
+}
+
+/* 全文纯文本兜底容器（编辑态没有预览模式、html 预览降级、预览文本量对不上时用它）。
+   屏幕上彻底不存在（display:none），只在打印媒体里出现——绝不把编辑器的虚拟 DOM 拿去印。 */
+:global(.dsh-print-plain) {
+  display: none;
+}
+
+@media print {
+  body.dsh-print-file :global(.dsh-print-plain) {
+    display: block;
+    margin: 0;
+    font-family: var(--dsw-font-mono, monospace);
+    font-size: 10pt;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: #000;
+  }
+}
+
+/* 「这个入口没有响应打印」那句提示：屏幕上要看得见（这是不静默失败的关键），
+   打印时它被上面那条 *{visibility:hidden} 自然挡掉。 */
+:global(.dsh-print-notice) {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 9999;
+  max-width: min(92vw, 420px);
+  padding: 8px 12px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-xxxs-11);
+  white-space: pre-wrap;
+}

@@ -48,6 +48,7 @@ import { resolveNativeSidebarPath, resolveSidebarPath } from './paths.ts'
 import { clearRetargetedPath, closePathTabs, consumeRetargetedPath, pathTabKey, retargetPathTabs } from './tree-mutations.ts'
 import type { EditorToolbarControls, EditorToolbarState, FileViewerDescriptor, TabActionDescriptor } from './service.ts'
 import { firstLeaf, insertLeafAt, leafWithTab, mintTabId, type SidebarStore, type SidebarTab } from './state.ts'
+import { PreviewFileActions } from './preview-actions.tsx'
 import css from './sidebar.module.css'
 
 /**
@@ -449,6 +450,11 @@ export function EditorHost(props: {
   // without a toolbar — image, pdf, binary download).
   const [toolbar, setToolbar] = useState<EditorToolbarState | null>(null)
   const controlsRef = useRef<EditorToolbarControls | null>(null)
+  /* preview-print-20261211: 正文区的盒子（预览容器在它里面）与「当前是预览还是编辑」的
+   * 镜像。打印时先切预览再打印再切回，兜底定时器只能读 ref（渲染闭包是过期的）。 */
+  const editorMainRef = useRef<HTMLDivElement | null>(null)
+  const modeMirrorRef = useRef<'preview' | 'edit'>('preview')
+  modeMirrorRef.current = toolbar?.mode === 'edit' ? 'edit' : 'preview'
   const onToolbarState = useCallback((next: EditorToolbarState) => {
     setToolbar(prev => prev !== null && JSON.stringify(prev) === JSON.stringify(next) ? prev : next)
   }, [])
@@ -875,6 +881,29 @@ export function EditorHost(props: {
             <IconRefreshOutlineRegular size={14} />
           </button>
         )}
+        {/* preview-download-20261211 / preview-print-20261211: 下载与打印。
+            显示条件只看「有没有打开的文件」，不依赖工具栏状态、不依赖多选、不做设备门控。 */}
+        <PreviewFileActions
+          scope={{ sessionId: scope.sessionId, cwd: scope.cwd }}
+          path={path}
+          mode={modeMirrorRef.current}
+          previewable={load.status === 'ready' && (load.viewer.id === 'markdown' || load.viewer.id === 'html')}
+          // html 预览是 iframe（sandbox / blob 帧在父页打印里通常空白）→ 按定义降级为纯文本源码
+          forcePlain={load.status === 'ready' && load.viewer.id === 'html'}
+          fullText={() => (load.status === 'ready' ? load.content ?? null : null)}
+          previewTarget={() => editorMainRef.current?.querySelector('[data-dsh-print-target-candidate]') ?? null}
+          setMode={(mode) => { controlsRef.current?.setMode(mode) }}
+          modeRef={modeMirrorRef}
+          labels={{
+            download: t('download'),
+            downloadHint: t('download'),
+            print: t('print'),
+            printHint: t('printBrowserHint'),
+            noResponse: t('printNoResponse'),
+            plainTitle: t('printPlainTextTitle'),
+          }}
+          disabled={showEmpty || load.status !== 'ready'}
+        />
         <button
           type="button"
           className={clsx(css.iconButton, treeOpen && css.editorTreeToggleActive)}
@@ -904,7 +933,7 @@ export function EditorHost(props: {
         })}
       </div>
       <div className={css.editorBody}>
-        <div className={css.editorMain}>
+        <div className={css.editorMain} ref={editorMainRef}>
           {actionError !== null && <div className={css.editorError}>{actionError}</div>}
           {showEmpty && <div className={css.editorPlaceholder}>{t('editorEmptyHint')}</div>}
           {!showEmpty && load.status === 'loading' && <div className={css.editorPlaceholder}>{t('loading')}</div>}

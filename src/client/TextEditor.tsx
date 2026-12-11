@@ -53,6 +53,7 @@ import { splitMermaidBlocks } from './mermaid-blocks.ts'
 import { localeSignature, t } from './locales.ts'
 import { HtmlPreviewFrame } from './HtmlPreviewFrame.tsx'
 import type { EditorToolbarState, FileViewerProps } from './service.ts'
+import { PreviewFileActions } from './preview-actions.tsx'
 import css from './sidebar.module.css'
 
 /** Previewable files (rendered output vs source editing). */
@@ -152,6 +153,9 @@ function editScrollOf(scope: { sessionId: string }, path: string): number {
 export function TextEditor(props: FileViewerProps) {
   const { ctx, scope, path, viewerId, content, size, largeFile, line } = props
   const [mode, setMode] = useState<ViewMode>('preview')
+  /* preview-print-20261211: 当前模式的镜像，给打印的兜底定时器读（那里的闭包是过期的）。 */
+  const modeMirrorRef = useRef<ViewMode>('preview')
+  modeMirrorRef.current = mode
   /** The editor's current text (null while clean); preview renders this. */
   const [draft, setDraft] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
@@ -1126,6 +1130,28 @@ export function TextEditor(props: FileViewerProps) {
           </button>
         )}
         {saveLabel !== '' && <span className={clsx(css.editorStatus, saveState === 'failed' && css.editorStatusError)}>{saveLabel}</span>}
+        {/* preview-download-20261211 / preview-print-20261211: 与宿主工具条同一个组件、同一套
+            下载 / 打印实现（不复制第二份）。显示条件只看「有没有打开的文件」。 */}
+        <PreviewFileActions
+          scope={scope}
+          path={path}
+          mode={mode}
+          // markdown 有可打印的预览；html 走 iframe（打印通常空白）、jsonl 预览是表格 → 都降级为纯文本源码
+          previewable={markdown}
+          forcePlain={html || jsonl}
+          fullText={() => viewRef.current?.state.doc.toString() ?? props.content ?? null}
+          previewTarget={() => mdRef.current}
+          setMode={(next) => { setMode(next) }}
+          modeRef={modeMirrorRef}
+          labels={{
+            download: t('download'),
+            downloadHint: t('download'),
+            print: t('print'),
+            printHint: t('printBrowserHint'),
+            noResponse: t('printNoResponse'),
+            plainTitle: t('printPlainTextTitle'),
+          }}
+        />
       </div>
       )}
       {editable && (
@@ -1160,6 +1186,8 @@ export function TextEditor(props: FileViewerProps) {
       {markdown && mode === 'preview' && (
         <div
           className={css.editorMd}
+          // preview-print-20261211: 可见性法打印的根节点标记（markdown 预览印渲染后的效果）
+          data-dsh-print-target-candidate="preview-print-20261211"
           ref={previewRef}
           onMouseUp={handlePreviewMouseUp}
           onScroll={(event) => {
