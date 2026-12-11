@@ -137,12 +137,62 @@ function isStandaloneTouch(): boolean {
 /** 能力判定：这个平台能不能把「一个文件」交给系统分享面板（iOS 15 以下、桌面 Firefox 都
  *  没有）。用一个空 File 当探针现场问 canShare，而不是嗅探 UA；探针自己抛异常也算「不能」。 */
 function canShareFilesHere(): boolean {
+  return canShareTheseFiles([new File([new Blob([])], 'probe.bin')])
+}
+
+/** 打包分享的字节上限。刻意与单文件同一量级（64 MiB）：内存代价是同一件事（整包塞进页面），
+ *  但打包出来的包通常比单文件大得多，所以打包会更常走「直接下载」那条 —— 对打包来说那次是
+ *  **首次**下载（任务还没被消费），回退 anchor 是合法的，这与分享失败后的回退完全不同。 */
+const ARCHIVE_SHARE_MAX_BYTES = 64 * 1024 * 1024
+
+/** 按条目扩展名猜一个更贴切的 MIME，只当兜底用。服务端 `mediaTypeForPath` 的类型表里没有
+ *  `.zip` / `.tar.gz` 这类归档（`src/index.ts` 的 `MEDIA_TYPES` 只列到 pdf/媒体），响应会是
+ *  `application/octet-stream`，而 iOS 的 `canShare` 对归档类型未必点头（MDN 的可分享类型清单
+ *  里 Application 只举了 `application/pdf`）。所以先按扩展名猜一次，被拒了再用服务端给的
+ *  原类型问第二次。猜不出来返回空串，调用方就用原类型。刻意只放归档/镜像这几类，不做通用表。 */
+const SHARE_MIME_BY_EXT: Record<string, string> = {
+  zip: 'application/zip',
+  gz: 'application/gzip',
+  tgz: 'application/gzip',
+  tar: 'application/x-tar',
+  bz2: 'application/x-bzip2',
+  xz: 'application/x-xz',
+  '7z': 'application/x-7z-compressed',
+  rar: 'application/vnd.rar',
+  iso: 'application/x-iso9660-image',
+  dmg: 'application/x-apple-diskimage',
+}
+
+/** The last dot of a NAME (not a path segment): `.gitignore`-style names have none. */
+function guessedTypeForName(name: string): string {
+  const at = name.lastIndexOf('.')
+  if (at <= 0 || at === name.length - 1) return ''
+  return SHARE_MIME_BY_EXT[name.slice(at + 1).toLowerCase()] ?? ''
+}
+
+/** 问一次「这个平台肯不肯收这些文件」。`canShare` 缺失或它自己抛异常都算「不肯」。 */
+function canShareTheseFiles(files: File[]): boolean {
   try {
     if (typeof navigator === 'undefined' || typeof navigator.canShare !== 'function') return false
-    return navigator.canShare({ files: [new File([new Blob([])], 'probe.bin')] })
+    return navigator.canShare({ files })
   } catch {
     return false
   }
+}
+
+/** 把已取到的 blob 和条目名包装成要交给系统的 File，类型按 canShare 的现场结果定：
+ *  服务端给了具体类型就尊重它；给了 `application/octet-stream`（或缺失）就先按扩展名猜一次，
+ *  猜的被拒了再用原类型问第二次 —— **至多问两次**，两次都不肯返回 null 让调用方按各自规则回退
+ *  （单文件回退 anchor；打包不能回退，只能提示重新打包）。 */
+function shareableFileFrom(blob: Blob, name: string): File | null {
+  const rawType = blob.type || 'application/octet-stream'
+  const hinted = guessedTypeForName(name)
+  const preferred = rawType === 'application/octet-stream' && hinted !== '' ? hinted : rawType
+  const file = new File([blob], name, { type: preferred })
+  if (canShareTheseFiles([file])) return file
+  if (preferred === rawType) return null
+  const retry = new File([blob], name, { type: rawType })
+  return canShareTheseFiles([retry]) ? retry : null
 }
 
 /** fetch → File → 系统分享面板；`fallback` 就是原来的 anchor 下载。`fallbackOnce` 是「只回退
@@ -168,8 +218,9 @@ async function shareSavedFile(url: string, name: string, fallback: () => void): 
       return
     }
     const blob = await res.blob()
-    const file = new File([blob], name, { type: blob.type || 'application/octet-stream' })
-    if (!navigator.canShare({ files: [file] })) {
+    const file = shareableFileFrom(blob, name)
+    if (file === null) {
+      // 两种类型都问过 canShare 都不肯 → 这条分享路走不通，回退原来的 anchor
       fallbackOnce()
       return
     }
@@ -520,6 +571,10 @@ const FileRow = memo(function FileRow(props: FileRowProps): ReactNode {
               event.stopPropagation()
               actions.reference(entry.path, false)
             }}
+            // refchip-touchguard-20261208: the chip owns its own press. Without this the
+            // row's long-press timer arms under a finger held on the chip, so one
+            // press-and-hold both opened the row menu AND referenced the path.
+            onTouchStart={(event) => { event.stopPropagation() }}
           >
             {t('referenceFile')}
           </button>
@@ -650,6 +705,8 @@ const DirRow = memo(function DirRow(props: DirRowProps): ReactNode {
               event.stopPropagation()
               actions.reference(target.path, true)
             }}
+            // refchip-touchguard-20261208: same guard as the file row (see there).
+            onTouchStart={(event) => { event.stopPropagation() }}
           >
             {t('referenceFile')}
           </button>
@@ -717,6 +774,10 @@ const RootRow = memo(function RootRow(props: RootRowProps): ReactNode {
               event.stopPropagation()
               actions.reference(path, true)
             }}
+            // refchip-touchguard-20261208: same guard as the file row (see there). The
+            // root row has no long-press wiring of its own, so this only keeps the chip
+            // consistent with the other two rows.
+            onTouchStart={(event) => { event.stopPropagation() }}
           >
             {t('referenceFile')}
           </button>
@@ -2260,6 +2321,37 @@ export function FileTree(props: {
    *  a file that did land) or click the anchor twice. */
   const archiveHandedOffRef = useRef(false)
 
+  /* ── pwa-archive-share-20261208:begin 打包产物也走系统分享面板（与 lib/client.js 产物同步）
+   * 装机版里 iOS 没有下载管理器：把顶层文档导航到打包路由的附件响应，会换成一个关不掉的
+   * 系统文件页（WebKit Bug 290847）。三条硬约束决定了这里的形状：
+   *   1) `GET /sidebar/archive` 下载即销毁（release + 删临时文件），所以分享这条路的失败
+   *      **不能**回退 anchor（第二次 GET 必然 404）→ 只能提示「请重新打包」；
+   *   2) `navigator.share` 必须在用户手势里，而 ready 是在 250ms 轮询回调里发现的，那里
+   *      分享必被拒 → 打包完成后由用户**再点一次**「保存到文件」；
+   *   3) 打包任务 5 分钟过期：等太久再点保存会 404/410，走同一条提示。
+   * 只在「触屏 + 装机版 + 能分享」时进这套流程；桌面与普通浏览器一行不变（仍然自动 anchor 下载）。
+   */
+  /** 打包已完成、正在等用户点「保存到文件」（只有分享环境会出现）。 */
+  const [archiveReady, setArchiveReady] = useState<{ id: string; name: string } | null>(null)
+  /** 正在为分享取打包产物（`fetch` 在飞），用来把状态行文案换成「正在准备文件…」。 */
+  const [archiveSaving, setArchiveSaving] = useState(false)
+  /** 状态行上的中性提示（例如「文件较大，将直接下载」）。刻意不复用 `actionError`：
+   *  `saveArchive` 自己会把它清空，提示会被下载动作抹掉。 */
+  const [archiveNote, setArchiveNote] = useState<string | null>(null)
+
+  /** 打包状态那一行渲染什么：转圈 → 待保存 → 提示 → 老的转圈 → 不渲染。
+   *  桌面与普通浏览器永远进不到 ready / saving / note，所以这一行与改动前完全一致。 */
+  const archiveLine = archiveSaving
+    ? { busy: true, text: t('archiveSaving') }
+    : archiveReady !== null
+      ? { busy: false, text: t('archiveReadyHint') }
+      : archiveNote !== null
+        ? { busy: false, text: archiveNote }
+        : archiveBusy
+          ? { busy: true, text: t('loading') }
+          : null
+  /* ── pwa-archive-share-20261208:end ──────────────────────────────────── */
+
   /** End the job: drop the progress line and release the guard. */
   const settleArchive = useCallback((): void => {
     archiveBusyRef.current = false
@@ -2267,6 +2359,10 @@ export function FileTree(props: {
     archiveHandedOffRef.current = false
     setArchiveJobId(null)
     setArchiveBusy(false)
+    /* pwa-archive-share-20261208: 收尾同时撤掉「待保存」按钮与转圈文案。`archiveNote` 不在这里
+     * 清：它解释的是「刚才为什么没弹分享面板」，由下一次打包或会话切换清掉。 */
+    setArchiveReady(null)
+    setArchiveSaving(false)
   }, [])
 
   // A session/cwd swap abandons the archive job with it — the progress strip
@@ -2276,7 +2372,16 @@ export function FileTree(props: {
   // above (scopeGenRef), so it cannot pump its job back in after this.
   useEffect(() => {
     settleArchive()
+    // pwa-archive-share-20261208: 提示文案说的是上一个项目里的打包，换项目就一起清掉。
+    setArchiveNote(null)
   }, [sessionId, cwd, settleArchive])
+
+  /* pwa-archive-share-20261208: 「保存到文件」这个动作长在多选工具条里；选择一清空就没有地方放它了，
+   * 这时把还在等的打包任务放下（临时文件由服务端按 5 分钟 TTL 自己回收），否则 busy 守卫会把
+   * 下一次打包一起堵死。 */
+  useEffect(() => {
+    if (archiveReady !== null && selected.size === 0) settleArchive()
+  }, [archiveReady, selected, settleArchive])
 
   const failArchive = useCallback((message: string): void => {
     setActionError(t('zipFailed', { message }))
@@ -2311,10 +2416,72 @@ export function FileTree(props: {
     settleArchive()
   }, [cwd, sessionId, settleArchive])
 
+  /**
+   * pwa-archive-share-20261208 · the poller asks this FIRST when a pack turns
+   * `ready`. On a touch + installed + share-capable client it parks the job and
+   * shows 「保存到文件」 instead of downloading, because `navigator.share` needs
+   * transient activation and a 250ms polling callback has none. Returns whether
+   * it took the job over: `false` keeps the OLD auto-anchor path, which is what
+   * desktop and plain browsers always get (zero behaviour change there).
+   */
+  const markArchiveShareReady = useCallback((job: { id: string; name: string }, bytes: number): boolean => {
+    if (!isStandaloneTouch() || !canShareFilesHere()) return false
+    const size = Number(bytes)
+    if (Number.isFinite(size) && size > ARCHIVE_SHARE_MAX_BYTES) {
+      // 打包太大：不 fetch（别把整包塞进 iPhone 的内存），直接走原来的 anchor 下载。
+      // 对打包来说这是**首次**下载，任务还没被消费，所以这条回退合法（与分享失败不同）。
+      setArchiveNote(t('archiveTooLarge'))
+      return false
+    }
+    setArchiveReady({ id: job.id, name: job.name })
+    return true
+  }, [])
+
+  /**
+   * pwa-archive-share-20261208 · the extra tap the user makes ON PURPOSE
+   * (inside a gesture, where `share` is allowed): fetch the finished pack, wrap
+   * it in a `File`, hand it to the OS share sheet.
+   *
+   * NO anchor fallback anywhere: the archive route CONSUMES the task on the
+   * first GET, so a second one would 404 and save a JSON error body under the
+   * archive's name. Every failure — non-2xx (expired / already consumed), a
+   * share sheet that refuses the file, any throw — says `archiveStale`
+   * ("please pack it again") and never downloads. A cancelled sheet is silent.
+   */
+  const saveArchiveViaShare = useCallback(async (id: string, name: string): Promise<void> => {
+    setArchiveSaving(true)
+    try {
+      const res = await fetch(archiveDownloadUrl({ sessionId, cwd }, id))
+      if (!res.ok) {
+        setActionError(t('archiveStale'))
+        return
+      }
+      const blob = await res.blob()
+      const file = shareableFileFrom(blob, name)
+      if (file === null) {
+        // 连问两次 canShare 都不肯收这个包：不能回退 anchor（会 404），只能请用户重打包。
+        setActionError(t('archiveStale'))
+        return
+      }
+      try {
+        await navigator.share({ files: [file] })
+      } catch (error: unknown) {
+        if ((error as { name?: string } | undefined)?.name === 'AbortError') return
+        setActionError(t('archiveStale'))
+      }
+    } catch {
+      // 网络/读取本身炸了：任务多半已经被这次 GET 消费掉，同样只能重打包。
+      setActionError(t('archiveStale'))
+    } finally {
+      setArchiveSaving(false)
+      settleArchive()
+    }
+  }, [cwd, sessionId, settleArchive])
+
   /** The poller's callbacks, read through a ref so the polling TASK stays
    *  identity-stable (a churned task restarts the loop every render). */
-  const archiveHandlersRef = useRef({ fail: failArchive, save: saveArchive })
-  archiveHandlersRef.current = { fail: failArchive, save: saveArchive }
+  const archiveHandlersRef = useRef({ fail: failArchive, save: saveArchive, shareReady: markArchiveShareReady })
+  archiveHandlersRef.current = { fail: failArchive, save: saveArchive, shareReady: markArchiveShareReady }
 
   usePolling(archiveJobId !== null, useCallback(async (signal: AbortSignal): Promise<void> => {
     const job = archiveJobRef.current
@@ -2338,6 +2505,9 @@ export function FileTree(props: {
         if (archiveHandedOffRef.current) return
         archiveHandedOffRef.current = true
         setArchiveJobId(null)
+        // pwa-archive-share-20261208: 装机版触屏且能分享 → 不自动下载，把任务停住等用户
+        // 再点一次「保存到文件」（分享需要手势）。返回 false 时一行不变，仍走老的自动 anchor。
+        if (archiveHandlersRef.current.shareReady(job, status.bytes)) return
         archiveHandlersRef.current.save(job.id, job.name)
       }
     } catch (error: unknown) {
@@ -2355,6 +2525,7 @@ export function FileTree(props: {
     const generation = scopeGenRef.current
     archiveBusyRef.current = true
     archiveHandedOffRef.current = false
+    setArchiveNote(null)
     setArchiveBusy(true)
     void archiveBuild({ sessionId, cwd }, paths, stem)
       .then(({ id, name }) => {
@@ -2747,8 +2918,8 @@ export function FileTree(props: {
           {loadError !== null && (
             <Notice kind="warn" tone="inline">{loadError}</Notice>
           )}
-          {archiveBusy && (
-            <Notice kind="loading" tone="inline" role="status">{t('loading')}</Notice>
+          {archiveLine !== null && (
+            <Notice kind={archiveLine.busy ? 'loading' : 'hint'} tone="inline" role="status">{archiveLine.text}</Notice>
           )}
           <RootRow
             path={root}
@@ -2770,6 +2941,13 @@ export function FileTree(props: {
             <div className={css.explorerSelectionBar} role="toolbar" aria-label={t('filesSelected', { count: selected.size })}>
               <span className={css.explorerSelectionText}>{t('filesSelected', { count: selected.size })}</span>
               <span className={css.explorerSelectionActions}>
+                {/* pwa-archive-share-20261208: 打包完成、等用户点这一下才分享（多一次点击是
+                    必须的：手势不在轮询回调里）。按钮就用工具条现成的 Chip，不加新样式、不做浮层。 */}
+                {archiveReady !== null && (
+                  <Chip onClick={() => {
+                    void saveArchiveViaShare(archiveReady.id, archiveReady.name)
+                  }}>{t('archiveSaveToFiles')}</Chip>
+                )}
                 <Chip onClick={copySelectedPaths}>{t('copyPaths')}</Chip>
                 <Chip onClick={() => {
                   const armed = scopeOf(propsRef.current)
