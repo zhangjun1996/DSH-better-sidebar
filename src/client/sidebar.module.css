@@ -1132,7 +1132,10 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
    and a selected row (a Ctrl/Cmd batch keeps its buttons). This supersedes the
    older two-selector `.explorerRow:hover .explorerRef, …` rule it replaces; the
    hover / focus-within selectors are carried over inside it, so nothing a mouse
-   user could reach before is gone. */
+   user could reach before is gone. The workspace ROOT row carries `.explorerRow`
+   as well and its chip is a child of that same row, so the two descendant
+   selectors above already cover it — rootrow-touched-20261208 only had to put
+   the marker class on that row too (it has no "⋯" button of its own). */
 .explorerRow:hover .explorerMore,
 .explorerRow:focus-within .explorerMore,
 .explorerRowTouched .explorerMore,
