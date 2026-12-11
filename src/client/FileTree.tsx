@@ -48,6 +48,7 @@ import clsx from 'clsx'
 import {
   IconArchiveOutlineRegular, IconChevronRightOutlineRegular, IconCloseFillRegular, IconCodeOutlineRegular, IconCopyOutlineRegular,
   IconDownloadOutlineRegular,
+  IconGlobeOutlineRegular,
   IconEditOutlineRegular, IconEllipsisOutlineRegular, IconFolderOpenRegular, IconLinkOutlineRegular, IconPlusOutlineRegular, IconTrashOutlineRegular,
   Menu, type MenuEntry, type MenuItem, writeClipboard,
 } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -72,6 +73,9 @@ import {
 import { uploadItemsFromDrop, uploadItemsFromFiles, type UploadItem } from './upload.ts'
 import { useDirectoryWatch } from './use-dir-watch.ts'
 import { canShareFilesHere, downloadSingleFile, isStandaloneTouch } from './file-download.ts'
+/* round14-open-pdf-browser-20261211: 行菜单「在浏览器 PDF 阅读器中打开」——判定与开新标签都只在
+   pdf-reader-open.ts 一处，FileTree 只负责把它放进菜单里。 */
+import { openPdfInBrowserReader, pdfReaderMenuVisible } from './pdf-reader-open.ts'
 import { usePolling } from './use-polling.ts'
 import css from './sidebar.module.css'
 
@@ -3002,6 +3006,12 @@ export function FileTree(props: {
           ...(rowMenu?.isDir === false
             ? [{ id: 'download', label: t('download'), icon: <IconDownloadOutlineRegular size={14} /> }]
             : []),
+          /* round14-open-pdf-browser-20261211: 只有 PDF 显示这一项；装机版（standalone 触屏）不显示
+             ——那里开新标签很可能变成顶层导航，把 dsh 页面换成 PDF 查看器且没有返回控件（第九轮实测形状）。
+             显示条件集中在 pdfReaderMenuVisible 一处，别在这里再写一份后缀判断。 */
+          ...(rowMenu?.isDir === false && pdfReaderMenuVisible(rowMenu.path, isStandaloneTouch())
+            ? [{ id: 'open-pdf-browser', label: t('openInPdfReader'), icon: <IconGlobeOutlineRegular size={14} /> }]
+            : []),
           // Directory actions: upload into, and create inside (the workspace
           // root row included).
           ...(rowMenu?.isDir === true
@@ -3076,6 +3086,11 @@ export function FileTree(props: {
           }
           if (id === 'download') {
             downloadFile(target.path)
+            return
+          }
+          if (id === 'open-pdf-browser') {
+            // 同步开新标签（这里没有任何 await），URL 用与预览同一个 mediaUrl，绝不走下载路由。
+            openPdfInBrowserReader({ sessionId, cwd }, target.path, t('openInPdfBlockedNotice'))
             return
           }
           if (id === 'upload-here') {

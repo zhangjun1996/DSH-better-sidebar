@@ -41,6 +41,7 @@
 | 12② | 图片 / PDF / 音视频 / 超限大文件的**下载全部改走同一个函数**（`file-download.ts`）；图片显示出来并能打印（可见性法只印 `<img>`）；PDF 的「打印」= **同步开新标签页**，在浏览器自带 PDF 查看器里打印；被弹窗拦截 / 装机版都有可见提示 | 手机上打开 pdf、图片原本只能"下载来查看"，没有打印入口；把 PDF 塞进父页打印管道实测只能出位图且页数会变多 | 源码 `binary-download.tsx`、`PdfView.tsx`、`builtins/media-preview.tsx`、`LargeFileView.tsx`、`file-print.ts`、`locales.ts` + 19 份词典、`sidebar.module.css`、`tests/editor-large-file.spec.tsx` | 源码已改，**待真机复验**（iOS standalone 行为未验证） |
 
 | 14① | **打印相关全部撤掉**（预览窗「打印」按钮、`file-print.ts` 整个实现、CSS 里那组 `:global` 打印规则、词典 7 个打印键、`data-dsh-print-target-candidate` 标记）；`showPrintNotice` 改名成通用一次性提示 `showTransientNotice`；PDF/图片的类型判定挪进 `file-types.ts` | 用户决定：不要再加下载+打印相关改动。另外第十二轮实测发现**主预览路径上根本加不了打印按钮**（见下面「为什么移除打印」） | 源码 `file-print.ts`（删）、`preview-actions.tsx`、`EditorHost.tsx`、`TextEditor.tsx`、`PdfView.tsx`、`binary-download.tsx`、`sidebar.module.css`、`locales.ts` + 19 份词典；新增 `transient-notice.ts`、`file-types.ts` | 源码已改 |
+| 14② | 侧栏**行菜单**加「**在浏览器 PDF 阅读器中打开**」：只对 `.pdf` 显示；装机版不显示；点击里同步 `window.open(内联 mediaUrl, '_blank', 'noopener')`；被拦给可见提示 | 用户只要这一个入口：把 PDF 交给浏览器自带查看器（那里能打印、缩放、搜索），插件不再自己实现打印管道 | 源码 `pdf-reader-open.ts`（新）、`FileTree.tsx`、`locales.ts` + 19 份词典；测试 `tests/file-tree-open-pdf-reader.spec.tsx` | 源码已改；iPad/iPhone 网页版**未真机验证** |
 
 ## 3. 每轮的关键约束与代价（当时的判断依据）
 
