@@ -42,7 +42,7 @@
  * (VSCode semantics — a drop on a file row targets its parent directory),
  * and `busy` gates new drags while one upload is in flight.
  */
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type TouchEvent } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import {
@@ -74,6 +74,21 @@ import { uploadItemsFromDrop, uploadItemsFromFiles, type UploadItem } from './up
 import { useDirectoryWatch } from './use-dir-watch.ts'
 import { usePolling } from './use-polling.ts'
 import css from './sidebar.module.css'
+
+/* ── Touch fallback: long press opens the row menu ──────────────────────────
+ * A phone browser has no right-click, so the row menu (Copy path, Reference,
+ * Download …) is unreachable on touch. A held finger therefore opens the SAME
+ * menu through the same state setter. These handlers are wired ONLY to touch
+ * events, so the mouse / keyboard / drag paths below keep their exact bytes and
+ * semantics.
+ *   LONG_PRESS_MS        — how long a still finger must rest before the menu opens.
+ *   LONG_PRESS_SLOP_PX   — movement that counts as scrolling (cancels the press).
+ *   LONG_PRESS_CLICK_MS  — how long the "this press already ate the click" flag
+ *                          lives, so a later real click is never swallowed.
+ */
+const LONG_PRESS_MS = 480
+const LONG_PRESS_SLOP_PX = 10
+const LONG_PRESS_CLICK_MS = 800
 
 interface LevelData {
   entries?: FsEntry[]
@@ -216,6 +231,19 @@ interface RowActions {
    */
   activate(event: ActivateModifiers, path: string, isDir: boolean, chain?: readonly FsEntry[]): void
   contextMenu(event: MouseEvent<HTMLDivElement>, path: string, isDir: boolean): void
+  /**
+   * Touch fallback, called ONLY from a row's onTouchStart / onTouchMove /
+   * onTouchEnd: arm, re-arm or disarm the long-press timer that opens the same
+   * row menu `contextMenu` opens. Mouse, keyboard and drag never reach them.
+   */
+  touchStart(event: TouchEvent<HTMLDivElement>, path: string, isDir: boolean): void
+  touchMove(event: TouchEvent<HTMLDivElement>): void
+  touchEnd(): void
+  /**
+   * True for the single click a fired long press is followed by (iOS delivers
+   * one), so the press does not ALSO open the file. Resets itself.
+   */
+  takeLongPressClick(): boolean
   reference(path: string, isDir: boolean): void
   /** Run one externally registered file action (feature `fileActions`). */
   fileAction(id: string, path: string, isDir: boolean): void
@@ -338,7 +366,13 @@ const FileRow = memo(function FileRow(props: FileRowProps): ReactNode {
       aria-pressed={selected}
       style={{ paddingLeft: depth * 22 + 6 }}
       title={entry.broken ? `${entry.path} — ${t('brokenSymlink')}` : entry.path}
-      onClick={(event) => { actions.activate(event, entry.path, false) }}
+      // Touch fallback: a long press that fired opens the menu and eats the
+      // click iOS still delivers, so it never ALSO opens the file. A plain tap
+      // never sets that flag, so a click behaves exactly as before.
+      onClick={(event) => {
+        if (actions.takeLongPressClick()) return
+        actions.activate(event, entry.path, false)
+      }}
       onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault()
@@ -348,6 +382,10 @@ const FileRow = memo(function FileRow(props: FileRowProps): ReactNode {
       onDragOver={(event) => { actions.dragOver(event, parentOf(entry.path)) }}
       onDrop={(event) => { actions.drop(event, entry.path, false) }}
       onContextMenu={(event) => { actions.contextMenu(event, entry.path, false) }}
+      onTouchStart={(event) => { actions.touchStart(event, entry.path, false) }}
+      onTouchMove={(event) => { actions.touchMove(event) }}
+      onTouchEnd={() => { actions.touchEnd() }}
+      onTouchCancel={() => { actions.touchEnd() }}
     >
       {icon}
       <span className={clsx(css.explorerName, gitTone !== undefined && css.explorerGitName)} data-git-tone={gitTone}>
@@ -444,7 +482,12 @@ const DirRow = memo(function DirRow(props: DirRowProps): ReactNode {
       // the body never scrolls horizontally, so the tooltip is the only way to
       // read a deep path (the same affordance `FileRow` gives a file).
       title={target.path}
-      onClick={(event) => { actions.activate(event, entry.path, true, chain) }}
+      // Same touch fallback as FileRow (the menu addresses the chain's deepest
+      // link, exactly like this row's own contextMenu does).
+      onClick={(event) => {
+        if (actions.takeLongPressClick()) return
+        actions.activate(event, entry.path, true, chain)
+      }}
       onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault()
@@ -454,6 +497,10 @@ const DirRow = memo(function DirRow(props: DirRowProps): ReactNode {
       onDragOver={(event) => { actions.dragOver(event, target.path) }}
       onDrop={(event) => { actions.drop(event, target.path, true) }}
       onContextMenu={(event) => { actions.contextMenu(event, target.path, true) }}
+      onTouchStart={(event) => { actions.touchStart(event, target.path, true) }}
+      onTouchMove={(event) => { actions.touchMove(event) }}
+      onTouchEnd={() => { actions.touchEnd() }}
+      onTouchCancel={() => { actions.touchEnd() }}
     >
       {icon}
       <span className={clsx(css.explorerName, gitChanged && css.explorerDirChanged)}>
@@ -705,6 +752,11 @@ export function FileTree(props: {
   // The plugin submenu can tower past the viewport; publish its flip geometry
   // for layout.css while the row menu is open.
   useSubmenuFlip(rowMenu)
+  // Live mirror of the menu state, read by the long-press timer below (the same
+  // read-the-ref pattern this tree already uses everywhere): a press whose timer
+  // fires while a menu is ALREADY open must not steal that menu.
+  const rowMenuRef = useRef(rowMenu)
+  rowMenuRef.current = rowMenu
   /** The open-in-app rows for the open menu (null entries = listing failed). */
   const [apps, setApps] = useState<{ path: string; entries: readonly OpenInAppEntry[] | null } | null>(null)
   /** The row being renamed inline: its path plus the edit buffer. */
@@ -1366,9 +1418,12 @@ export function FileTree(props: {
     }
   }, [clearSelection, selectRange, toggleSelect])
 
-  const handleContextMenu = useCallback((event: MouseEvent<HTMLDivElement>, path: string, isDir: boolean): void => {
-    event.preventDefault()
-    event.stopPropagation()
+  /**
+   * The ONE place that decides what "the row menu is open" means: a path, a
+   * kind and a point. Right-click and (new) long-press both come through here,
+   * so the two entry points can never drift apart.
+   */
+  const openRowMenuAt = useCallback((path: string, isDir: boolean, x: number, y: number): void => {
     // VSCode semantics: right-clicking outside the selection collapses it
     // onto the row; right-clicking INSIDE it keeps the whole batch.
     if (!selectedRef.current.has(path)) {
@@ -1379,8 +1434,98 @@ export function FileTree(props: {
     // NOTE: the previous menu's app answer is deliberately KEPT — the render
     // only trusts it for the matching path, and dropping it here would cost an
     // extra render (and, on a reopen, a disabled "Loading…" frame).
-    setRowMenu({ path, isDir, x: event.clientX, y: event.clientY })
+    setRowMenu({ path, isDir, x, y })
   }, [setSelection])
+
+  const handleContextMenu = useCallback((event: MouseEvent<HTMLDivElement>, path: string, isDir: boolean): void => {
+    event.preventDefault()
+    event.stopPropagation()
+    openRowMenuAt(path, isDir, event.clientX, event.clientY)
+  }, [openRowMenuAt])
+
+  /* ── Touch fallback: a held finger opens that same menu ──────────────────
+   * A phone has no right-click, so the row menu (Copy path / Reference /
+   * Download …) is otherwise unreachable on iOS Safari. React's onTouch*
+   * handlers fire for touch and pen only — a mouse never reaches any line
+   * below — and none of them calls preventDefault, so the tree still scrolls.
+   */
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const longPressClickTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  /** The point the watched press began at (undefined = no press watched). */
+  const longPressPointRef = useRef<{ x: number; y: number } | undefined>(undefined)
+  /** A press that fired swallows the click that follows it. */
+  const longPressClickRef = useRef(false)
+
+  const clearLongPress = useCallback((): void => {
+    if (longPressTimerRef.current !== undefined) {
+      clearTimeout(longPressTimerRef.current)
+      longPressTimerRef.current = undefined
+    }
+    longPressPointRef.current = undefined
+  }, [])
+
+  // Unmount: the tree is remounted on every session / tab switch, so no press
+  // timer may outlive the rows it was armed for.
+  useEffect(() => () => {
+    clearLongPress()
+    if (longPressClickTimerRef.current !== undefined) {
+      clearTimeout(longPressClickTimerRef.current)
+      longPressClickTimerRef.current = undefined
+    }
+  }, [clearLongPress])
+
+  const handleRowTouchStart = useCallback((event: TouchEvent<HTMLDivElement>, path: string, isDir: boolean): void => {
+    // Deliberately NO preventDefault: it would break the list's touch scrolling.
+    clearLongPress()
+    if (longPressClickTimerRef.current !== undefined) {
+      clearTimeout(longPressClickTimerRef.current)
+      longPressClickTimerRef.current = undefined
+    }
+    longPressClickRef.current = false
+    // A second finger or an already-open menu means this gesture is not a
+    // plain press on one row: do not arm the timer at all.
+    if (event.touches.length !== 1) return
+    if (rowMenuRef.current !== null) return
+    const touch = event.touches[0]
+    if (touch === undefined) return
+    longPressPointRef.current = { x: touch.clientX, y: touch.clientY }
+    longPressTimerRef.current = setTimeout(() => {
+      longPressTimerRef.current = undefined
+      const point = longPressPointRef.current
+      longPressPointRef.current = undefined
+      if (point === undefined) return
+      // Something else opened a menu while this press was building.
+      if (rowMenuRef.current !== null) return
+      longPressClickRef.current = true
+      longPressClickTimerRef.current = setTimeout(() => {
+        longPressClickTimerRef.current = undefined
+        longPressClickRef.current = false
+      }, LONG_PRESS_CLICK_MS)
+      openRowMenuAt(path, isDir, point.x, point.y)
+    }, LONG_PRESS_MS)
+  }, [clearLongPress, openRowMenuAt])
+
+  const handleRowTouchMove = useCallback((event: TouchEvent<HTMLDivElement>): void => {
+    const start = longPressPointRef.current
+    if (start === undefined) return
+    const touch = event.touches[0]
+    if (touch === undefined) {
+      clearLongPress()
+      return
+    }
+    // A finger sliding past the slop is a scroll (or a drag), not a press.
+    if (Math.abs(touch.clientX - start.x) > LONG_PRESS_SLOP_PX || Math.abs(touch.clientY - start.y) > LONG_PRESS_SLOP_PX) clearLongPress()
+  }, [clearLongPress])
+
+  const handleRowTouchEnd = useCallback((): void => {
+    clearLongPress()
+  }, [clearLongPress])
+
+  const takeLongPressClick = useCallback((): boolean => {
+    if (longPressClickRef.current !== true) return false
+    longPressClickRef.current = false
+    return true
+  }, [])
 
   const handleReference = useCallback((path: string, isDir: boolean): void => {
     propsRef.current.onReferenceFile(path, isDir)
@@ -1419,11 +1564,15 @@ export function FileTree(props: {
   const actions = useMemo<RowActions>(() => ({
     activate: handleActivate,
     contextMenu: handleContextMenu,
+    touchStart: handleRowTouchStart,
+    touchMove: handleRowTouchMove,
+    touchEnd: handleRowTouchEnd,
+    takeLongPressClick,
     reference: handleReference,
     fileAction: handleFileAction,
     dragOver: handleRowDragOver,
     drop: handleDrop,
-  }), [handleActivate, handleContextMenu, handleReference, handleFileAction, handleRowDragOver, handleDrop])
+  }), [handleActivate, handleContextMenu, handleRowTouchStart, handleRowTouchMove, handleRowTouchEnd, takeLongPressClick, handleReference, handleFileAction, handleRowDragOver, handleDrop])
 
   // ── New folder ─────────────────────────────────────────────────────────
   const newFolderRef = useRef(newFolder)
