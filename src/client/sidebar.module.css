@@ -2913,23 +2913,50 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
    visibility:visible、提到左上角、放开 overflow/height/max-height —— 否则长文件只印一屏。
    不克隆 DOM：克隆会把 CSS 模块类名对应的样式与交互态样式丢掉。 */
 @media print {
-  body.dsh-print-file * {
+  /* 第十三轮修的关键一处：这些类名**必须写在 :global() 里**。CSS 模块会把普通类选择器改名
+     （`body.dsh-print-file` → `body.Ypxwna_dsh-print-file`），而 JS 加到 <body> 上的是全局类名
+     `dsh-print-file` —— 真机截图上标签栏、预览/编辑切换、工具条、状态区全印到纸上，就是因为
+     这一组规则一条都没命中（等于直接印整页）。改成 :global() 后产物里能直接 grep 到 body.dsh-print-file。 */
+  :global(body.dsh-print-file) * {
     visibility: hidden;
   }
 
-  body.dsh-print-file [data-dsh-print-target],
-  body.dsh-print-file [data-dsh-print-target] * {
+  :global(body.dsh-print-file) [data-dsh-print-target],
+  :global(body.dsh-print-file) [data-dsh-print-target] * {
     visibility: visible;
   }
 
-  body.dsh-print-file [data-dsh-print-target] {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    overflow: visible;
+  /* 打印根节点用**自然排版**：不许再用 position:absolute 把它"搬"到左上角——那样带进纸面的是
+     容器当时的滚动偏移，页面横向滚过一点，正文左边就被裁掉（真机截图的第二处硬伤）。 */
+  :global(body.dsh-print-file) [data-dsh-print-target] {
+    position: static;
+    width: auto;
+    max-width: none;
     height: auto;
     max-height: none;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+    contain: none;
+  }
+
+  /* 打印根节点到 <body> 之间每一层都要放开（祖先的 overflow / height / contain 会把正文截断）。
+     这些层由 file-print.ts 在打印前打上 .dsh-print-open。 */
+  :global(body.dsh-print-file) :global(.dsh-print-open) {
+    position: static;
+    width: auto;
+    max-width: none;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    contain: none;
+  }
+
+  /* 双保险：打印根节点**内部**的工具条 / 标签栏 / 模式切换 / 状态文字 / 未保存点这类 chrome
+     子树直接 display:none。可见性法只隐藏不腾位置，chrome 留在正文里会印出一大块空白。
+     哪些算 chrome 由 file-print.ts 现推类名（不写死 CSS 模块哈希）后加 .dsh-print-hide。 */
+  :global(body.dsh-print-file) :global(.dsh-print-hide) {
+    display: none !important;
   }
 }
 
@@ -2940,7 +2967,8 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
 }
 
 @media print {
-  body.dsh-print-file :global(.dsh-print-plain) {
+  /* 同样必须 :global()：这条也曾因为 body 上的类名被 CSS 模块改名而命不中（第十三轮修的）。 */
+  :global(body.dsh-print-file) :global(.dsh-print-plain) {
     display: block;
     margin: 0;
     font-family: var(--dsw-font-mono, monospace);
