@@ -738,4 +738,18 @@ export const ru: Record<string, string> = {
   pluginTurnOutlineDesc: "Сворачивает сессию в раунды пользователя (ввод + шаги инструментов + вывод); клик по любому шагу возвращает к точному месту в диалоге — без вызовов LLM, только чтение",
   pluginDshMemoryDeltaName: 'dsh-memory-delta Память',
   pluginDshMemoryDeltaDesc: 'Память между сессиями: внедряется только то, что изменилось (ничего, если ничего не менялось), с напоминанием о дате проверки, поиском по релевантности и вкладкой в боковой панели.',
+  // 下面这些键是本 fork 的补丁轮次加的（第 2、9、10c 轮）；值直接用英文原文，
+  // 可见行为与「该语言缺这个键时回落英文」完全一样。见 PATCHES.md。
+  archiveSaveToFiles: 'Save to Files',
+  archiveReadyHint: "Archive ready - tap Save to Files (it gets dropped if you don't, and you would pack it again)",
+  archiveStale: 'The archive was consumed or expired - pack it again',
+  archiveTooLarge: 'Large archive - downloading it directly (on iPhone this opens a system preview page)',
+  archiveTimedOut: 'Still packing - timed out, please pack again',
+  archiveDropped: 'The packed file was not saved - please pack it again',
+  archiveBusyStill: 'The previous archive is still packing - please wait',
+  rowMoreActions: 'More actions',
+  print: 'Print',
+  printBrowserHint: 'Print (opens the browser print dialog)',
+  printPlainTextTitle: 'This prints the full plain text (source), not the rendered preview',
+  printNoResponse: 'This entry did not respond to printing — use “Download” to save the file to the iPhone Files app, then share it from Files to print',
 }
