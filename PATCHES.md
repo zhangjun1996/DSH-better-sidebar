@@ -96,3 +96,31 @@ bash build-all.sh                        # 从官方原版按轮重放，逐轮�
 - 单文件分享失败时的兜底仍是老下载链接（装机版会进预览页）——已知遗留，列名公示。
 - 超过 64 MiB 的打包仍走老自动下载（会进预览页），提示文案已写明原因。
 - 只补了中、英文案；其它语言缺的键回落英文。
+
+## 怎么从我们仓库安装（第 11 轮起的正式路线）
+
+我们不改官方发版流程，只是把**打了十轮源码补丁的 v0.32.0** 打成自己的构建标记，从 GitHub Release 装。
+
+1. 版本号形式：`0.32.0+patched.1`（SemVer 的 build metadata，dsh 按精确版本接受）。
+   这是**我们的构建标记，不是官方版本**；官方 `0.32.0` 与它内容不同（多了十轮补丁）。
+2. 构建与打包（在打了补丁的分支上）：
+   ```
+   git clone --branch dsh-patched/v0.32.0 git@github.com:zhangjun1996/DSH-better-sidebar.git
+   cd DSH-better-sidebar && pnpm install --frozen-lockfile && pnpm run build && npm pack
+   ```
+   `pnpm run build` 含 `tsc -p tsconfig.build.json` 类型检查，必须过。
+3. 把 `dsh-better-sidebar-0.32.0+patched.1.tgz` 传到 GitHub Release 当资产，然后：
+   ```
+   dsh plugin --profile web add "https://github.com/zhangjun1996/DSH-better-sidebar/releases/download/v0.32.0-patched.1/dsh-better-sidebar-0.32.0+patched.1.tgz"
+   ```
+4. **不要**用 git 来源直接装（`github:zhangjun1996/DSH-better-sidebar`）：pnpm 11 默认拒绝让 git 来源的包跑构建脚本
+   （报「needs to execute build scripts but is not in the "allowBuilds" allowlist」，白名单键含 commit 哈希），
+   那样装进去的是没有 `lib/` 产物的源码包。
+5. 装机必须**整套产物**一起换（`lib/client.js`、`lib/client-registry.js`、`lib/client-editor.js`、
+   `lib/client-mermaid.js`、`lib/client-terminal.js`、`lib/client-locale.js`、`lib/index.js`）：
+   `dsh.plugin.json` 里 `"main": "./lib/client-registry.js"` 说明侧栏代码有**两份编译副本**，只贴 `client.js`
+   会让注册通道跑官方版；而且构建版把 CSS 模块类名前缀改写了（官方 `nArs4W_` → 构建版 `Ypxwna_`），
+   混装会出现类名对不上。同一轮构建产物里所有包的前缀互相一致，这条已进自检断言。
+6. 已知不一致（如实记录）：`dsh.plugin.json` 的 version 与 `src/client/service.ts` 的 `SIDEBAR_SERVICE_VERSION`
+   仍是 `0.32.0`（按分工不动），所以仓库自带的 `tests/service.spec.ts` 三处版本号锁步测试会挂——
+   它只在跑官方测试套件时才涉及，我们的门禁是 `pnpm run build`（含 tsc）+ lint。
