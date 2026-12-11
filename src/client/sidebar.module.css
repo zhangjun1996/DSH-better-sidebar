@@ -894,6 +894,16 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
 }
 
 .explorerName {
+  /* ref-chip-always-20261208: the name now GROWS (not only shrinks). With BOTH
+     tail affordances always on, right-anchoring used to ride an auto-margin relay:
+     the "⋯" carries `margin-left:auto` on FileRow / DirRow, but `RootRow` has no
+     "⋯" at all, and the `.explorerMore + .explorerRef{margin-left:0}` glue zeroes
+     the chip's own auto margin. Letting the name absorb the spare width makes the
+     tail group (git badge / ⋯ / @文件 / copied) stick to the right edge no matter
+     which of them a given row renders — and it is what stops the two from being
+     squeezed toward each other on a narrow row.
+     min-width:0 + the ellipsis below are untouched, so long names still truncate. */
+  flex: 1 1 auto;
   /* min-width: 0 lets the flex item shrink below its content so the label
      truncates with an ellipsis instead of widening the row. */
   min-width: 0;
@@ -1016,8 +1026,8 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
 }
 
 /* The always-visible "⋯" at the row's tail: it opens the SAME row menu that
-   right-click and a long press open, so a phone (no right-click) and a mouse
-   (no 480ms wait) reach it in one tap. Deliberately NOT hover-gated — touch
+   right-click and a long press open, so a phone (no right-click, no hover) and a
+   mouse (no 480ms wait) reach it in one tap. Deliberately NOT hover-gated — touch
    has no hover. 22px square with a 14px glyph, `flex: none` so a long name can
    never squeeze it out and the name keeps its own ellipsis. */
 .explorerMore {
@@ -1061,7 +1071,7 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
   margin-left: 0;
 }
 
-/* The hover-revealed @-reference button at the row's far right (and the
+/* The always-visible @-reference button at the row's far right (and the
    transient "copied" label that replaces it after a copy). The row's auto
    margin — now carried by the "⋯" wherever one exists, see above — absorbs
    the filename's spare width, so a short name cannot leave either affordance
@@ -1071,11 +1081,19 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
   margin-left: auto;
 }
 
-/* Hidden rows keep the name at full width; hovering or focusing the row
-   reveals the reference button. */
+/* ref-chip-always-20261208: the @-reference chip is ALWAYS visible, like the
+   always-on "⋯" button before it (it used to be hover/focus-gated, which touch
+   users never trigger — a phone only saw it once the row itself took focus, and
+   touch has no hover at all).
+   `flex: none` keeps the chip at its own width (the name grows/shrinks and keeps
+   its ellipsis), and the `.explorerMore + .explorerRef{margin-left:0}` rule above
+   keeps the two affordances glued together instead of drifting apart.
+   The hover / focus-within reveal rules below are deliberately LEFT IN: they are
+   now redundant for the chip but harmless, and deleting them is a regression
+   risk for any host rule that leans on that specificity. */
 .explorerRef {
   flex: none;
-  display: none;
+  display: inline-flex;
   align-items: center;
   height: 20px;
   padding: 0 8px;
@@ -1092,6 +1110,7 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
   color: var(--dsw-alias-label-primary);
 }
 
+/* Kept on purpose (no longer what makes the chip appear — see above). */
 .explorerRow:hover .explorerRef,
 .explorerRow:focus-within .explorerRef {
   display: inline-flex;
