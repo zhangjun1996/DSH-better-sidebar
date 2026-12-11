@@ -754,10 +754,4 @@ export const pl: Record<string, string> = {
   archiveDropped: 'The packed file was not saved - please pack it again',
   archiveBusyStill: 'The previous archive is still packing - please wait',
   rowMoreActions: 'More actions',
-  print: 'Print',
-  printBrowserHint: 'Print (opens the browser print dialog)',
-  printPlainTextTitle: 'This prints the full plain text (source), not the rendered preview',
-  printNoResponse: 'This entry did not respond to printing — use “Download” to save the file to the iPhone Files app, then share it from Files to print',
-  printPdfNewTabHint: 'Print (opens the PDF in a new tab — print from the browser viewer)',
-  printPdfBlockedHint: 'The browser blocked the new tab — allow pop-ups, or use Download and print the saved file',
-  printPdfStandaloneHint: 'On iPhone this opens the share sheet first — save to Files, then open and print',}
+  }

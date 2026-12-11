@@ -40,6 +40,8 @@
 | 12① | **打印只印正文**：打印规则的选择器全部改成 `:global()`；打印根节点改自然排版（不再 `position:absolute` 搬运）；根节点到 body 每层放开 overflow/height 并把滚动偏移归零；根节点内部的工具条一类子树直接 `display:none` | 真机（桌面 Edge + EPSON）实测：标签栏 / 预览-编辑切换 / 工具条 / 状态区全印到纸上，正文左边还被裁。根因是 CSS 模块把 `body.dsh-print-file` 改名，那组打印规则一条都没命中 | 源码 `sidebar.module.css`、`file-print.ts` | 源码已改，**待真机复验** |
 | 12② | 图片 / PDF / 音视频 / 超限大文件的**下载全部改走同一个函数**（`file-download.ts`）；图片显示出来并能打印（可见性法只印 `<img>`）；PDF 的「打印」= **同步开新标签页**，在浏览器自带 PDF 查看器里打印；被弹窗拦截 / 装机版都有可见提示 | 手机上打开 pdf、图片原本只能"下载来查看"，没有打印入口；把 PDF 塞进父页打印管道实测只能出位图且页数会变多 | 源码 `binary-download.tsx`、`PdfView.tsx`、`builtins/media-preview.tsx`、`LargeFileView.tsx`、`file-print.ts`、`locales.ts` + 19 份词典、`sidebar.module.css`、`tests/editor-large-file.spec.tsx` | 源码已改，**待真机复验**（iOS standalone 行为未验证） |
 
+| 14① | **打印相关全部撤掉**（预览窗「打印」按钮、`file-print.ts` 整个实现、CSS 里那组 `:global` 打印规则、词典 7 个打印键、`data-dsh-print-target-candidate` 标记）；`showPrintNotice` 改名成通用一次性提示 `showTransientNotice`；PDF/图片的类型判定挪进 `file-types.ts` | 用户决定：不要再加下载+打印相关改动。另外第十二轮实测发现**主预览路径上根本加不了打印按钮**（见下面「为什么移除打印」） | 源码 `file-print.ts`（删）、`preview-actions.tsx`、`EditorHost.tsx`、`TextEditor.tsx`、`PdfView.tsx`、`binary-download.tsx`、`sidebar.module.css`、`locales.ts` + 19 份词典；新增 `transient-notice.ts`、`file-types.ts` | 源码已改 |
+
 ## 3. 每轮的关键约束与代价（当时的判断依据）
 
 - **第 4 轮（单文件分享）**：只在"独立窗口 + 粗指针 + 系统愿意收文件"三条同时成立时才走分享；**64 MiB 体积闸门在读文件体之前**判断（不把整包塞进手机内存）；任何失败**只回退一次**老下载；用户在面板里取消（`AbortError`）**静默不报错**。
@@ -146,7 +148,43 @@ bash build-all.sh                        # 从官方原版按轮重放，逐轮�
 - **`pnpm test` 里有一条上游自带的失败**：`tests/git.spec.ts > never lets a branch operand reach
   git as an option (checkout)`，官方 v0.33.0 干净工作树上同样失败（本机 git 2.43.0）→ 不是我们引入的。
 
-## 已知限制（打印与下载，第十二轮实测后写死）
+## 为什么移除打印（第十四轮，2026-12-11）
+
+**用户决定**：不要再加下载 / 打印相关的改动；只保留一个"切到浏览器默认 PDF 阅读器"的右键菜单项。
+打印实现（`file-print.ts` 那整套：可见性法、纯文本兜底容器、1.5 秒不静默提示）因此**整体删除**，
+预览窗 / PDF 面板 / 二进制面板里的打印按钮也删掉，词典里的 7 个打印键一并删。
+**下载全部保留**（`file-download.ts` 与它在六处查看器 / 行菜单的接入）。
+
+### 一条重要事实：预览窗那一排属于宿主，我们加不上按钮（防止以后又往错处加）
+
+- 插件从 **DSH 0.1.7 起主动让出 `image / pdf / binary-download` 三类只读预览**
+  （见 `src/client/builtins/viewers.tsx` 开头注释：宿主自带的 code / spreadsheet / office / pdf / image
+  预览有缩放与自动刷新）。所以用户平时打开 PDF / 图片，看到的是**宿主的预览窗**；
+  那一排（含刷新）是**宿主的公共工具条**，宿主前端不在本机磁盘，**我们加不上按钮**。
+- 我们在 `PdfView.tsx` 里加的按钮**只出现在变更视图的 diff 面板**（`changes/DiffPane.tsx` 走插件的 PdfView），
+  平时打开 PDF 永远看不到；`builtins/media-preview.tsx` 只服务音视频。
+- 插件自己剩下的预览只有 **markdown / html / jsonl / code**（`code` 是 `exts: []` 的兜底可编辑查看器）。
+- 结论：第十二轮②里"PDF / 图片已支持下载打印"这条**在主预览路径上不成立**——那句话只对
+  插件自己的面板（图片二进制面板、变更视图 PDF、音视频、超限大文件）成立。
+
+### 上游建议（不在本次改动里）
+
+宿主的预览窗应该自带「下载 / 打印」：文件已经在用户屏幕上，却要绕到侧栏行菜单去存，
+或者靠新标签页换到浏览器查看器才能打印。将来可以给 dsh 宿主提 issue / 需求。
+
+## 已知限制（下载与 PDF 打开，第十四轮更新）
+
+- **插件不再实现任何打印**：没有打印按钮、没有打印 CSS、没有打印词典键。产物级断言守着这点
+  （`printFilePreview` / `data-dsh-print-target` / `dsh-print-file` / `@media print` 打印块 = 0 命中）。
+- **PDF 交给浏览器**：行菜单「在浏览器 PDF 阅读器中打开」= 同步 `window.open(内联 URL, '_blank', 'noopener')`。
+  URL 必须用与预览 / iframe 同一个 `mediaUrl(...)`；**不能用下载路由**（带 `Content-Disposition: attachment`，
+  开出来是存文件而不是阅读器）。判定与开新标签都集中在 `pdf-reader-open.ts` 一处。
+- **装机版（standalone 触屏）不显示这一项**：那里开新标签很可能变成**顶层导航**，把 dsh 页面换成
+  PDF 查看器且没有返回控件（第 9 轮实测过的形状）。**iOS 上 `window.open` 究竟跳 Safari 还是吃掉当前页
+  → 未验证**（本机无 iOS 环境）。iPad / iPhone 的**网页版**会显示这一项，同样**未真机验证**。
+- **被弹窗拦截不能静默**：`window.open` 返回 `null` → 通用一次性可见提示（`transient-notice.ts`，
+  8 秒自消失、重复调用只留一条、DOM 与定时器都清理）。
+- **`pnpm test:mount` 从未跑过**（本机没有浏览器 / Chromium 挂载环境），「未验证项」照此登记。
 
 - **PDF 的「打印」不是直接出纸**：点它 = **新标签页**打开该文件的 URL，由浏览器自带 PDF 查看器打印（文字清晰）。
   原因（本机 Edge 142 无头 + kiosk 打印实测）：把 PDF 塞进父页打印管道——隐藏同源 iframe +

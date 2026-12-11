@@ -1726,7 +1726,7 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
 }
 
 /* 第十三轮：图片类文件也落在这个面板上，现在真的把图显示出来（既是预览也是打印根节点）。
-   屏幕上按可用区域缩放（不裁切、不放大到糊），打印时的缩放由下面 @media print 里那条负责。 */
+   屏幕上按可用区域缩放（不裁切、不放大到糊）。打印相关的规则已随第十四轮的打印入口一起删掉。 */
 .editorBinaryImage {
   max-width: min(100%, 720px);
   max-height: 60vh;
@@ -2940,94 +2940,10 @@ button.largeFileDownload {
   text-overflow: ellipsis;
 }
 
-/* preview-print-20261211: 打印用的可见性法（全局类名，不走 CSS 模块哈希，产物里可直接 grep）。
-   口径：点打印时只给 <body> 加 .dsh-print-file；打印媒体下先让一切 visibility:hidden
-   （用 visibility 不用 display，保留布局），再把带 data-dsh-print-target 的打印根节点
-   visibility:visible、提到左上角、放开 overflow/height/max-height —— 否则长文件只印一屏。
-   不克隆 DOM：克隆会把 CSS 模块类名对应的样式与交互态样式丢掉。 */
-@media print {
-  /* 第十三轮修的关键一处：这些类名**必须写在 :global() 里**。CSS 模块会把普通类选择器改名
-     （`body.dsh-print-file` → `body.Ypxwna_dsh-print-file`），而 JS 加到 <body> 上的是全局类名
-     `dsh-print-file` —— 真机截图上标签栏、预览/编辑切换、工具条、状态区全印到纸上，就是因为
-     这一组规则一条都没命中（等于直接印整页）。改成 :global() 后产物里能直接 grep 到 body.dsh-print-file。 */
-  :global(body.dsh-print-file) * {
-    visibility: hidden;
-  }
-
-  :global(body.dsh-print-file) [data-dsh-print-target],
-  :global(body.dsh-print-file) [data-dsh-print-target] * {
-    visibility: visible;
-  }
-
-  /* 打印根节点用**自然排版**：不许再用 position:absolute 把它"搬"到左上角——那样带进纸面的是
-     容器当时的滚动偏移，页面横向滚过一点，正文左边就被裁掉（真机截图的第二处硬伤）。 */
-  :global(body.dsh-print-file) [data-dsh-print-target] {
-    position: static;
-    width: auto;
-    max-width: none;
-    height: auto;
-    max-height: none;
-    overflow: visible;
-    margin: 0;
-    padding: 0;
-    contain: none;
-  }
-
-  /* 打印根节点到 <body> 之间每一层都要放开（祖先的 overflow / height / contain 会把正文截断）。
-     这些层由 file-print.ts 在打印前打上 .dsh-print-open。 */
-  :global(body.dsh-print-file) :global(.dsh-print-open) {
-    position: static;
-    width: auto;
-    max-width: none;
-    height: auto;
-    max-height: none;
-    overflow: visible;
-    contain: none;
-  }
-
-  /* 双保险：打印根节点**内部**的工具条 / 标签栏 / 模式切换 / 状态文字 / 未保存点这类 chrome
-     子树直接 display:none。可见性法只隐藏不腾位置，chrome 留在正文里会印出一大块空白。
-     哪些算 chrome 由 file-print.ts 现推类名（不写死 CSS 模块哈希）后加 .dsh-print-hide。 */
-  :global(body.dsh-print-file) :global(.dsh-print-hide) {
-    display: none !important;
-  }
-
-  /* 图片打印：按页宽缩放、不裁切（屏幕上为了塞进面板限过高度，打印时必须放开）。
-     这条对 markdown 里的图片同样生效——都是"按页宽、不裁"。 */
-  :global(body.dsh-print-file) [data-dsh-print-target] img {
-    width: 100% !important;
-    max-width: 100% !important;
-    height: auto !important;
-    max-height: none !important;
-    object-fit: contain !important;
-  }
-}
-
-/* 全文纯文本兜底容器（编辑态没有预览模式、html 预览降级、预览文本量对不上时用它）。
-   屏幕上彻底不存在（display:none），只在打印媒体里出现——绝不把编辑器的虚拟 DOM 拿去印。 */
-:global(.dsh-print-plain) {
-  display: none;
-}
-
-@media print {
-  /* 同样必须 :global()：这条也曾因为 body 上的类名被 CSS 模块改名而命不中（第十三轮修的）。 */
-  :global(body.dsh-print-file) :global(.dsh-print-plain) {
-    display: block;
-    margin: 0;
-    font-family: var(--dsw-font-mono, monospace);
-    font-size: 10pt;
-    line-height: 1.45;
-    white-space: pre-wrap;
-    word-break: break-word;
-    /* 皮肤红线：插件不许自己写死颜色，这里只能取主题令牌。
-       浅色主题下这是近黑，打印没问题；深色主题下印出来会偏浅——真机验完再单独处理。 */
-    color: var(--dsw-alias-label-primary);
-  }
-}
-
-/* 「这个入口没有响应打印」那句提示：屏幕上要看得见（这是不静默失败的关键），
-   打印时它被上面那条 *{visibility:hidden} 自然挡掉。 */
-:global(.dsh-print-notice) {
+/* transient-notice-20261211: 通用一次性可见提示（第十四轮从打印提示改名而来）。
+   现在的使用者：行菜单「在浏览器 PDF 阅读器中打开」被弹窗拦截时的提示。
+   屏幕上要看得见（不静默失败的关键）；它自己会在 TRANSIENT_NOTICE_MS 后从 DOM 里摘掉。 */
+:global(.dsh-transient-notice) {
   position: fixed;
   left: 50%;
   bottom: 24px;
