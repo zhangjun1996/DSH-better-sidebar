@@ -399,6 +399,8 @@ interface FileRowProps {
   iconsVersion: number
   service: BetterSidebarService | undefined
   selected: boolean
+  /** touched-row-20261208: this row is the one the user last activated. */
+  touched: boolean
   revealed: boolean
   /** A drag hovers this row's PARENT directory (upload target). */
   dropTarget: boolean
@@ -422,7 +424,7 @@ interface FileRowProps {
 }
 
 const FileRow = memo(function FileRow(props: FileRowProps): ReactNode {
-  const { entry, depth, iconsVersion, service, selected, revealed, dropTarget, copied, gitTone, gitLetter, fileActions, root, sessionId, actions } = props
+  const { entry, depth, iconsVersion, service, selected, touched, revealed, dropTarget, copied, gitTone, gitLetter, fileActions, root, sessionId, actions } = props
   // Referenced so a registry change re-renders the row with its new icon.
   void iconsVersion
   const icon = service !== undefined ? service.fileIcon(entry.path, 14) : builtinFileIcon(entry.path, 14)
@@ -440,6 +442,7 @@ const FileRow = memo(function FileRow(props: FileRowProps): ReactNode {
       className={clsx(
         css.explorerRow, entry.hidden && css.explorerHidden, entry.broken && css.explorerBroken,
         selected && css.explorerRowSelected,
+        touched && css.explorerRowTouched,
         dropTarget && css.explorerRowDropTarget,
         revealed && css.explorerRowRevealed,
       )}
@@ -545,6 +548,8 @@ interface DirRowProps {
   iconsVersion: number
   service: BetterSidebarService | undefined
   selected: boolean
+  /** touched-row-20261208: this row is the one the user last activated. */
+  touched: boolean
   revealed: boolean
   dropTarget: boolean
   /** A change exists at or below this directory (tinted, never lettered). */
@@ -554,7 +559,7 @@ interface DirRowProps {
 }
 
 const DirRow = memo(function DirRow(props: DirRowProps): ReactNode {
-  const { entry, chain, depth, expanded, iconsVersion, service, selected, revealed, dropTarget, gitChanged, copied, actions } = props
+  const { entry, chain, depth, expanded, iconsVersion, service, selected, touched, revealed, dropTarget, gitChanged, copied, actions } = props
   void iconsVersion
   // The row's ACTIONS target the chain's deepest link: that is the directory
   // the user sees expanded (`a/b/c`), so dropping into it, renaming it or
@@ -568,6 +573,7 @@ const DirRow = memo(function DirRow(props: DirRowProps): ReactNode {
       className={clsx(
         css.explorerRow, css.explorerDir, entry.hidden && css.explorerHidden,
         selected && css.explorerRowSelected,
+        touched && css.explorerRowTouched,
         dropTarget && css.explorerRowDropTarget,
         revealed && css.explorerRowRevealed,
       )}
@@ -899,6 +905,19 @@ export function FileTree(props: {
   const [loadError, setLoadError] = useState<string | null>(null)
   /** The multi-selection (absolute paths) and its Shift anchor. */
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
+  /**
+   * touched-row-20261208: the ONE row the user last activated (tap, click,
+   * Enter/Space) or opened a row menu on. A single path, NOT a set — it is a
+   * PRESENTATION marker: touch has no hover, so the row's two tail affordances
+   * ("⋯" and the "@文件" chip) stay hidden until the row itself is known.
+   *
+   * It deliberately shares nothing with `selected`: an activation still clears
+   * the multi-selection (`handleActivate`), this state adds no batch toolbar
+   * and no ARIA, and clearing it never touches the selection. Only three places
+   * clear it: an activation-free click on the body, Escape, and a
+   * session/cwd swap (the path belongs to the tree that is gone).
+   */
+  const [touchedPath, setTouchedPath] = useState<string | undefined>(undefined)
   const anchorRef = useRef<string | null>(null)
   /** Whether a dragged-over state exists at all (drives the portaled drop zone). */
   const [dropOver, setDropOver] = useState(false)
@@ -1447,6 +1466,8 @@ export function FileTree(props: {
     // anchor is dropped here as well: deselecting the last row leaves an empty
     // selection still holding one.
     clearSelection()
+    // touched-row-20261208: the marker names a path in the tree that is gone.
+    setTouchedPath(undefined)
     anchorRef.current = null
     kindRef.current.clear()
     setRowMenu(null)
@@ -1508,6 +1529,12 @@ export function FileTree(props: {
 
   // ── Stable row actions ─────────────────────────────────────────────────
   const handleActivate = useCallback((event: ActivateModifiers, path: string, isDir: boolean, chain?: readonly FsEntry[]): void => {
+    // touched-row-20261208: whatever the modifiers, this row is now "the row the
+    // user last activated" — that is what reveals its tail buttons on touch.
+    // Presentation only: the branches below are byte-for-byte the old semantics
+    // (plain click still clears the selection, still opens the file, still
+    // toggles the chain).
+    setTouchedPath(path)
     if (event.ctrlKey || event.metaKey) {
       toggleSelect(path, isDir)
       return
@@ -1548,6 +1575,9 @@ export function FileTree(props: {
     // NOTE: the previous menu's app answer is deliberately KEPT — the render
     // only trusts it for the matching path, and dropping it here would cost an
     // extra render (and, on a reopen, a disabled "Loading…" frame).
+    // touched-row-20261208: a long press (or right click) also names this row,
+    // so its tail buttons stay visible after the menu is dismissed.
+    setTouchedPath(path)
     setRowMenu({ path, isDir, x, y })
   }, [setSelection])
 
@@ -2589,6 +2619,12 @@ export function FileTree(props: {
                   iconsVersion={iconsVersion}
                   service={service}
                   selected={selected.has(entry.path)}
+                  // touched-row-20261208: an activation names the fold HEAD
+                  // (`entry.path`, what this row was clicked as) while a row
+                  // menu names the chain's deepest link (`tail.path`) — a
+                  // folded row answers to either, so its buttons appear for
+                  // both ways of reaching it.
+                  touched={touchedPath === entry.path || touchedPath === tail.path}
                   // Reveal-anchor: a reveal names a specific directory, which
                   // may be a MID-chain link — mark the row that renders it.
                   revealed={chain.some(link => revealedSet.has(link.path))}
@@ -2610,6 +2646,8 @@ export function FileTree(props: {
               iconsVersion={iconsVersion}
               service={service}
               selected={selected.has(entry.path)}
+              // touched-row-20261208: the row the user last activated.
+              touched={touchedPath === entry.path}
               revealed={revealedSet.has(entry.path)}
               dropTarget={dropTarget === parentOf(entry.path)}
               gitTone={git?.tone}
@@ -2640,10 +2678,18 @@ export function FileTree(props: {
       onDrop={handleBodyDrop}
       onClick={(event) => {
         // A click on the body itself (below the last row) drops the selection.
-        if (event.target === event.currentTarget) clearSelection()
+        // touched-row-20261208: it also drops the touched row, which is the
+        // only way a phone gets the tail buttons back OFF a row it tapped.
+        if (event.target === event.currentTarget) {
+          clearSelection()
+          setTouchedPath(undefined)
+        }
       }}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') clearSelection()
+        if (event.key === 'Escape') {
+          clearSelection()
+          setTouchedPath(undefined)
+        }
       }}
     >
       {root === undefined ? (
