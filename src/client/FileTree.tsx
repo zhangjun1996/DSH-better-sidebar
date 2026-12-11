@@ -2329,8 +2329,9 @@ export function FileTree(props: {
    *  要害：等用户点「保存到文件」期间**不**按住 archiveBusyRef —— 第 7 轮按住它，于是没看见
    *  按钮的用户再点一次打包被静默吞掉。这里的等待有 ARCHIVE_HOLD_MS 上限，到点自动下载。*/
   const [archiveHeld, setArchiveHeld] = useState<{ name: string; blob: Blob } | null>(null)
-  const archiveHoldTimerRef = useRef(0)
-  const archiveWaitTimerRef = useRef(0)
+  // 定时器句柄：浏览器里是 number，Node 类型下是 Timeout，所以用 ReturnType<typeof setTimeout> 兜两边
+  const archiveHoldTimerRef = useRef<ReturnType<typeof setTimeout> | 0>(0)
+  const archiveWaitTimerRef = useRef<ReturnType<typeof setTimeout> | 0>(0)
   const archiveDeadlineRef = useRef(0)
   /** 与 archiveHeld 同一份数据，但定时器回调里读得到（那里的渲染闭包是过期的）。 */
   const archiveHeldRef = useRef<{ name: string; blob: Blob } | null>(null)
