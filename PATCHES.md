@@ -1,4 +1,4 @@
-# 我们相对官方 v0.32.0 的全部改动
+# 我们相对官方 v0.33.0 的全部改动
 
 （这份是 dsh-better-sidebar-patches/CHANGES.md 的副本，随源码补丁序列一起放在仓库里，方便 GitHub 上直接看。）
 
@@ -17,7 +17,7 @@
 | --- | --- |
 | 浏览器只加载**构建产物** `lib/client.js`；CSS 与中英文案都内联在这一个文件里（类名前缀 `nArs4W_`） | 必须**源码与产物两边同步改**，否则下次有人从源码构建就会把改动改掉 |
 | 本机离线构建跑不通（依赖不齐） | 产物只能**手工/脚本级文本替换**；每轮都用"文本锚点"生成器（不依赖行号）以便在新基线上重放 |
-| profile 里登记的是**注册表版本号** `dsh-better-sidebar: 0.32.0`（不是本地目录） | **任何 install / 升级 / 甚至插件开关联动出的依赖对齐，都会把产物换回官方原版，九轮一次抹光** |
+| profile 里登记的是**注册表版本号** `dsh-better-sidebar: 0.33.0`（不是本地目录） | **任何 install / 升级 / 甚至插件开关联动出的依赖对齐，都会把产物换回官方原版，九轮一次抹光** |
 
 生效方式（重要）：改完**只刷新浏览器**；iPhone 装机版还要**彻底退出 App 再重开**。**不要**为了生效去关/开插件（会触发 pnpm 对齐 → 覆盖补丁），**绝不重启** `dsh-web.service`。
 
@@ -102,19 +102,19 @@ bash build-all.sh                        # 从官方原版按轮重放，逐轮�
 
 ## 怎么从我们仓库安装（第 11 轮起的正式路线）
 
-我们不改官方发版流程，只是把**打了十轮源码补丁的 v0.32.0** 打成自己的构建标记，从 GitHub Release 装。
+我们不改官方发版流程，只是把**打了补丁的 v0.33.0** 打成自己的构建标记，从 GitHub Release 装。
 
-1. 版本号形式：`0.32.0+patched.1`（SemVer 的 build metadata，dsh 按精确版本接受）。
-   这是**我们的构建标记，不是官方版本**；官方 `0.32.0` 与它内容不同（多了十轮补丁）。
+1. 版本号形式：`0.33.0-patched.1`（SemVer 的 build metadata，dsh 按精确版本接受）。
+   这是**我们的构建标记，不是官方版本**；官方 `0.33.0` 与它内容不同（多了十轮补丁）。
 2. 构建与打包（在打了补丁的分支上）：
    ```
-   git clone --branch dsh-patched/v0.32.0 git@github.com:zhangjun1996/DSH-better-sidebar.git
+   git clone --branch dsh-patched/v0.33.0 git@github.com:zhangjun1996/DSH-better-sidebar.git
    cd DSH-better-sidebar && pnpm install --frozen-lockfile && pnpm run build && npm pack
    ```
    `pnpm run build` 含 `tsc -p tsconfig.build.json` 类型检查，必须过。
-3. 把 `dsh-better-sidebar-0.32.0+patched.1.tgz` 传到 GitHub Release 当资产，然后：
+3. 把 `dsh-better-sidebar-0.33.0-patched.1.tgz` 传到 GitHub Release 当资产，然后：
    ```
-   dsh plugin --profile web add "https://github.com/zhangjun1996/DSH-better-sidebar/releases/download/v0.32.0-patched.2/dsh-better-sidebar-0.32.0-patched.2.tgz"
+   dsh plugin --profile web add "https://github.com/zhangjun1996/DSH-better-sidebar/releases/download/v0.33.0-patched.1/dsh-better-sidebar-0.33.0-patched.1.tgz"
    ```
 4. **不要**用 git 来源直接装（`github:zhangjun1996/DSH-better-sidebar`）：pnpm 11 默认拒绝让 git 来源的包跑构建脚本
    （报「needs to execute build scripts but is not in the "allowBuilds" allowlist」，白名单键含 commit 哈希），
@@ -129,17 +129,31 @@ bash build-all.sh                        # 从官方原版按轮重放，逐轮�
    本机没有浏览器环境，**没有跑过**。它的用途是钉住"插件挂载无页面报错、文件树能打开并加载编辑器块"，
    我们在浏览器外的环境只能靠产物级自检 + 真机验收补这块。
 
+## 重放注意事项（抬基线时照这份做，别再踩）
+
+- 官方标签是**附注标签**：`v0.33.0` 的标签对象是 `e04a946b`，它指向的**提交是 `0f4b87c4`**。
+  `git rev-parse v0.33.0` 给的是标签对象，建分支/比对提交要用 `v0.33.0^{commit}`。
+- **词典补键别按「正好两个空格缩进」匹配键名**：上游个别词典行是 3 空格缩进
+  （例：`locales-ja.ts` 里 `previewLongLineNotice` 在 180 行、缩进 3 空格）。按两空格匹配会把它
+  当成缺失、再插一遍英文，结果是**盖掉日文译文 + 对象里出现重复键**。补键脚本要用缩进无关的匹配，
+  补完逐份查一遍重复键，再跑 `pnpm vitest run tests/locales.spec.ts`。
+- **上游删过的辅助函数要当场核对**：0.33.0 删了 `useSubmenuFlip(rowMenu)`，行菜单落点改成
+  `anchorPoint={{ x, y }}`；我们的长按/⋯ 菜单本来就是数值坐标，所以只要删掉那个调用即可。
+  `builtinFolderIcon` 也从 `(expanded, 14)` 变成 `(14)`（三处调用点）。
+- **`pnpm test` 里有一条上游自带的失败**：`tests/git.spec.ts > never lets a branch operand reach
+  git as an option (checkout)`，官方 v0.33.0 干净工作树上同样失败（本机 git 2.43.0）→ 不是我们引入的。
+
 ## 版本号约定
 
-- `package.json` 与 `dsh.plugin.json` = `0.32.0-patched.2`：官方基线 `0.32.0` + 我们的构建标记 `-patched.N`
-  （semver 的**预发布**形式）。dsh 接受这个精确版本，插件列表里一眼认出是我们的包；抬基线时改的是 `0.32.0` 那一段。
+- `package.json` 与 `dsh.plugin.json` = `0.33.0-patched.1`：官方基线 `0.33.0` + 我们的构建标记 `-patched.N`
+  （semver 的**预发布**形式）。dsh 接受这个精确版本，插件列表里一眼认出是我们的包；抬基线时改的是 `0.33.0` 那一段。
 - **为什么不是 `+patched.N`（build metadata）**：实测 `pnpm pack` 打出来的文件名会**丢掉 `+` 之后的部分**
-  （`dsh-better-sidebar-0.32.0.tgz`，与官方版同名），仓库里按版本号拼 tarball 名的测试
+  （`dsh-better-sidebar-0.33.0.tgz`，与官方版同名），仓库里按版本号拼 tarball 名的测试
   （`tests/market-manifest.spec.ts`、`tests/plugin-meta.spec.ts`）因此找不到文件；
   而且 `tests/market-manifest.spec.ts` 的"精确 semver"不接受 build metadata。预发布形式两头都过，
-  tarball 名保留标记（`dsh-better-sidebar-0.32.0-patched.2.tgz`），安装 URL 与之一致。
-- `src/client/service.ts` 的 `SIDEBAR_SERVICE_VERSION` 保持官方基线 `0.32.0`
+  tarball 名保留标记（`dsh-better-sidebar-0.33.0-patched.1.tgz`），安装 URL 与之一致。
+- `src/client/service.ts` 的 `SIDEBAR_SERVICE_VERSION` 保持官方基线 `0.33.0`
   （它描述的是"我们实现的是哪一版宿主契约"，不是"这是第几次构建"）。
 - 因此仓库的锁步测试改成：去掉标记后的基线必须等于 `SIDEBAR_SERVICE_VERSION`，且 `package.json` 上必须
   写着 `-patched.N`。一条断言没删，只是把"相等"拆成"基线相等 + 标记在位"。
-- 每次发布同时改 `package.json` / `dsh.plugin.json` 的 `-patched.N`，标签用 `v0.32.0-patched.N`。
+- 每次发布同时改 `package.json` / `dsh.plugin.json` 的 `-patched.N`，标签用 `v0.33.0-patched.N`。
