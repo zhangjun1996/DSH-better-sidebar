@@ -114,7 +114,7 @@ bash build-all.sh                        # 从官方原版按轮重放，逐轮�
    `pnpm run build` 含 `tsc -p tsconfig.build.json` 类型检查，必须过。
 3. 把 `dsh-better-sidebar-0.32.0+patched.1.tgz` 传到 GitHub Release 当资产，然后：
    ```
-   dsh plugin --profile web add "https://github.com/zhangjun1996/DSH-better-sidebar/releases/download/v0.32.0-patched.1/dsh-better-sidebar-0.32.0+patched.1.tgz"
+   dsh plugin --profile web add "https://github.com/zhangjun1996/DSH-better-sidebar/releases/download/v0.32.0-patched.2/dsh-better-sidebar-0.32.0-patched.2.tgz"
    ```
 4. **不要**用 git 来源直接装（`github:zhangjun1996/DSH-better-sidebar`）：pnpm 11 默认拒绝让 git 来源的包跑构建脚本
    （报「needs to execute build scripts but is not in the "allowBuilds" allowlist」，白名单键含 commit 哈希），
@@ -131,11 +131,15 @@ bash build-all.sh                        # 从官方原版按轮重放，逐轮�
 
 ## 版本号约定
 
-- `package.json` = `0.32.0+patched.1`：官方基线 `0.32.0` + 我们的构建标记 `+patched.N`（semver 的 build metadata）。
-  dsh 接受带 build metadata 的精确版本，插件列表里一眼能认出这是我们的包；官方版本号的**数字部分不动**，
-  抬基线时改的是 `0.32.0` 那一段。
-- `dsh.plugin.json` 的 `version` 与 `src/client/service.ts` 的 `SIDEBAR_SERVICE_VERSION` 保持官方基线 `0.32.0`
-  （它们描述的是"我们实现的是哪一版宿主契约"，不是"这是第几次构建"）。
-- 因此仓库的锁步测试改成：去掉 `+` 之后的构建标记必须与 `SIDEBAR_SERVICE_VERSION` 一致，
-  且 `package.json` 上必须写着 `+patched.1`。三条断言一条没删，只是把"相等"拆成"基线相等 + 标记在位"。
-- 第 N 次发布就改 `+patched.N`，标签同步用 `v0.32.0-patched.N`。
+- `package.json` 与 `dsh.plugin.json` = `0.32.0-patched.2`：官方基线 `0.32.0` + 我们的构建标记 `-patched.N`
+  （semver 的**预发布**形式）。dsh 接受这个精确版本，插件列表里一眼认出是我们的包；抬基线时改的是 `0.32.0` 那一段。
+- **为什么不是 `+patched.N`（build metadata）**：实测 `pnpm pack` 打出来的文件名会**丢掉 `+` 之后的部分**
+  （`dsh-better-sidebar-0.32.0.tgz`，与官方版同名），仓库里按版本号拼 tarball 名的测试
+  （`tests/market-manifest.spec.ts`、`tests/plugin-meta.spec.ts`）因此找不到文件；
+  而且 `tests/market-manifest.spec.ts` 的"精确 semver"不接受 build metadata。预发布形式两头都过，
+  tarball 名保留标记（`dsh-better-sidebar-0.32.0-patched.2.tgz`），安装 URL 与之一致。
+- `src/client/service.ts` 的 `SIDEBAR_SERVICE_VERSION` 保持官方基线 `0.32.0`
+  （它描述的是"我们实现的是哪一版宿主契约"，不是"这是第几次构建"）。
+- 因此仓库的锁步测试改成：去掉标记后的基线必须等于 `SIDEBAR_SERVICE_VERSION`，且 `package.json` 上必须
+  写着 `-patched.N`。一条断言没删，只是把"相等"拆成"基线相等 + 标记在位"。
+- 每次发布同时改 `package.json` / `dsh.plugin.json` 的 `-patched.N`，标签用 `v0.32.0-patched.N`。

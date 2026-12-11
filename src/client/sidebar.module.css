@@ -2948,7 +2948,9 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
     line-height: 1.45;
     white-space: pre-wrap;
     word-break: break-word;
-    color: #000;
+    /* 皮肤红线：插件不许自己写死颜色，这里只能取主题令牌。
+       浅色主题下这是近黑，打印没问题；深色主题下印出来会偏浅——真机验完再单独处理。 */
+    color: var(--dsw-alias-label-primary);
   }
 }
 
