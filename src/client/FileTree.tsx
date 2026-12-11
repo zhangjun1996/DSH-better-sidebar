@@ -48,7 +48,7 @@ import clsx from 'clsx'
 import {
   IconArchiveOutlineRegular, IconChevronRightOutlineRegular, IconCloseFillRegular, IconCodeOutlineRegular, IconCopyOutlineRegular,
   IconDownloadOutlineRegular,
-  IconEditOutlineRegular, IconFolderOpenRegular, IconLinkOutlineRegular, IconPlusOutlineRegular, IconTrashOutlineRegular,
+  IconEditOutlineRegular, IconEllipsisOutlineRegular, IconFolderOpenRegular, IconLinkOutlineRegular, IconPlusOutlineRegular, IconTrashOutlineRegular,
   Menu, type MenuEntry, type MenuItem, writeClipboard,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import { SiCursor, SiZedindustries } from 'react-icons/si'
@@ -243,6 +243,12 @@ interface RowActions {
    * one), so the press does not ALSO open the file. Resets itself.
    */
   takeLongPressClick(): boolean
+  /**
+   * Open this row's menu from its always-visible "⋯" button. Called ONLY from
+   * that button's onClick; the button has already stopped the click from
+   * reaching the row, so this cannot also open the file.
+   */
+  more(event: MouseEvent<HTMLButtonElement>, path: string, isDir: boolean): void
   reference(path: string, isDir: boolean): void
   /** Run one externally registered file action (feature `fileActions`). */
   fileAction(id: string, path: string, isDir: boolean): void
@@ -394,6 +400,24 @@ const FileRow = memo(function FileRow(props: FileRowProps): ReactNode {
       {gitTone !== undefined && gitLetter !== undefined && (
         <StatusBadge tone={badgeToneOf(gitTone)} title={gitToneLabel(gitTone)}>{gitLetter}</StatusBadge>
       )}
+      {/* Always-visible menu button: the SAME row menu that right-click and a
+          long press open, reached with one tap (no hover gate, no 480ms wait). */}
+      <button
+        type="button"
+        className={css.explorerMore}
+        aria-label={t('rowMoreActions')}
+        title={t('rowMoreActions')}
+        onClick={(event) => {
+          event.stopPropagation()
+          actions.more(event, entry.path, false)
+        }}
+        // The button owns the press: stopping it here keeps the row's
+        // long-press timer from arming, so a tap on "⋯" cannot ALSO pop a
+        // second menu 480ms later.
+        onTouchStart={(event) => { event.stopPropagation() }}
+      >
+        <IconEllipsisOutlineRegular size={14} />
+      </button>
       {copied
         ? <span className={css.explorerCopied}>{t('copied')}</span>
         : (
@@ -506,6 +530,21 @@ const DirRow = memo(function DirRow(props: DirRowProps): ReactNode {
         {chain.length > 1 ? chain.map(link => link.name).join('/') : entry.name}
       </span>
       {entry.isSymlink && <IconLinkOutlineRegular size={12} className={css.explorerSymlink} />}
+      {/* Same always-visible menu button as FileRow (the menu addresses the
+          chain's deepest link, exactly like this row's contextMenu does). */}
+      <button
+        type="button"
+        className={css.explorerMore}
+        aria-label={t('rowMoreActions')}
+        title={t('rowMoreActions')}
+        onClick={(event) => {
+          event.stopPropagation()
+          actions.more(event, target.path, true)
+        }}
+        onTouchStart={(event) => { event.stopPropagation() }}
+      >
+        <IconEllipsisOutlineRegular size={14} />
+      </button>
       {copied
         ? <span className={css.explorerCopied}>{t('copied')}</span>
         : (
@@ -1530,6 +1569,24 @@ export function FileTree(props: {
   }, [])
 
   /**
+   * The row's always-visible "⋯" button: opens the menu right-click and a long
+   * press already open, anchored to the BUTTON's own box (`rect.left` /
+   * `rect.bottom`) instead of a cursor point — a tap has no cursor.
+   *
+   * No extra viewport clamping here: the primitives `Menu` clamps its main card
+   * into the viewport in portal mode with a 12px margin (see
+   * src/client/menu-flip.ts, and the same fact recorded by the host's own
+   * dsh-client-ui-jobs client), and `useSubmenuFlip` already reads this very
+   * point to flip the un-clamped submenus, so passing the button's rect is both
+   * safe on a ~390px-wide panel and BETTER for submenu geometry than a stray
+   * cursor x would be.
+   */
+  const handleRowMore = useCallback((event: MouseEvent<HTMLButtonElement>, path: string, isDir: boolean): void => {
+    const box = event.currentTarget.getBoundingClientRect()
+    openRowMenuAt(path, isDir, box.left, box.bottom)
+  }, [openRowMenuAt])
+
+  /**
    * Run one external file action. The registry is read LIVE rather than off
    * the rendered list: a plugin can register between the menu opening and the
    * click, and a disposed one must not run its stale closure.
@@ -1566,11 +1623,12 @@ export function FileTree(props: {
     touchMove: handleRowTouchMove,
     touchEnd: handleRowTouchEnd,
     takeLongPressClick,
+    more: handleRowMore,
     reference: handleReference,
     fileAction: handleFileAction,
     dragOver: handleRowDragOver,
     drop: handleDrop,
-  }), [handleActivate, handleContextMenu, handleRowTouchStart, handleRowTouchMove, handleRowTouchEnd, takeLongPressClick, handleReference, handleFileAction, handleRowDragOver, handleDrop])
+  }), [handleActivate, handleContextMenu, handleRowTouchStart, handleRowTouchMove, handleRowTouchEnd, takeLongPressClick, handleRowMore, handleReference, handleFileAction, handleRowDragOver, handleDrop])
 
   // ── New folder ─────────────────────────────────────────────────────────
   const newFolderRef = useRef(newFolder)

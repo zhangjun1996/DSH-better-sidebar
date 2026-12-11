@@ -1034,10 +1034,57 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
   display: none;
 }
 
+/* The always-visible "⋯" at the row's tail: it opens the SAME row menu that
+   right-click and a long press open, so a phone (no right-click) and a mouse
+   (no 480ms wait) reach it in one tap. Deliberately NOT hover-gated — touch
+   has no hover. 22px square with a 14px glyph, `flex: none` so a long name can
+   never squeeze it out and the name keeps its own ellipsis. */
+.explorerMore {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  /* The auto margin anchors the row's right-hand group. The reference button /
+     "copied" label right after it must NOT add a second auto margin, or the
+     spare width splits in two and the two affordances drift apart. `RootRow`
+     has no "⋯", so the adjacency selector below leaves its chip alone. */
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+}
+
+.explorerMore:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+/* Press feedback: a touch user never gets a hover. */
+.explorerMore:active {
+  background: var(--dsw-alias-interactive-bg-active);
+  color: var(--dsw-alias-label-primary);
+}
+
+.explorerMore:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
+
+.explorerMore + .explorerRef,
+.explorerMore + .explorerCopied {
+  margin-left: 0;
+}
+
 /* The hover-revealed @-reference button at the row's far right (and the
-   transient "copied" label that replaces it after a copy). The only auto
-   margin in the row absorbs the filename's spare width, so a short name
-   cannot leave either affordance stranded in the middle. */
+   transient "copied" label that replaces it after a copy). The row's auto
+   margin — now carried by the "⋯" wherever one exists, see above — absorbs
+   the filename's spare width, so a short name cannot leave either affordance
+   stranded in the middle. */
 .explorerRef,
 .explorerCopied {
   margin-left: auto;
