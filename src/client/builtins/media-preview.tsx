@@ -18,7 +18,7 @@
  */
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { downloadUrl } from '../api.ts'
+import { downloadSingleFile } from '../file-download.ts'
 import type { FileViewerProps } from '../service.ts'
 import { t } from '../locales.ts'
 import css from '../sidebar.module.css'
@@ -67,10 +67,19 @@ export function MediaPreview(props: FileViewerProps): ReactNode {
             )}
       {/* The download escape hatch stays for every state: a container the
           bundled ffmpeg cannot decode (an exotic codec, a damaged file) must
-          still end in a file the user can take elsewhere. */}
-      <a className={css.editorDownloadLink} href={downloadUrl(scope, path)} download>
+          still end in a file the user can take elsewhere.
+          round12-pdf-image-20261211: 这里不再自己写 anchor —— 与侧栏行菜单、预览窗工具条
+          用同一个 downloadSingleFile（装机版走系统分享面板、体积闸门都在）。 */}
+      <button
+        type="button"
+        className={css.editorDownloadLink}
+        aria-label={t('download')}
+        title={t('download')}
+        data-dsh-mark="preview-download-20261211"
+        onClick={() => { downloadSingleFile({ sessionId: scope.sessionId, cwd: scope.cwd }, path) }}
+      >
         {t('download')}
-      </a>
+      </button>
     </div>
   )
 }

@@ -28,7 +28,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import clsx from 'clsx'
 import { IconRefreshOutlineRegular, JsonTree, type JsonTreeLabels } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SessionScope } from './api.ts'
-import { downloadUrl } from './api.ts'
+import { downloadSingleFile } from './file-download.ts'
 import { formatByteSize, MAX_EDITABLE_BYTES, MAX_EDITABLE_LABEL, type EditLimitReason } from '../editor-limits.ts'
 import { isJsonlPath, isTreeRecord, parseRecord, summarizeRecord } from './jsonl.ts'
 import { splitLines, useTextPager } from './text-pages.ts'
@@ -175,9 +175,18 @@ export function LargeFileView(props: {
               })
               : t('loadAll')}
           </button>
-          <a className={css.largeFileDownload} href={downloadUrl(scope, path)} download>
+          {/* round12-pdf-image-20261211：下载不再自己写 anchor，改走全插件共用的
+              downloadSingleFile（装机版走系统分享面板、体积闸门都在；桌面行为不变）。 */}
+          <button
+            type="button"
+            className={css.largeFileDownload}
+            aria-label={t('downloadToView')}
+            title={t('download')}
+            data-dsh-mark="preview-download-20261211"
+            onClick={() => { downloadSingleFile({ sessionId: scope.sessionId, cwd: scope.cwd }, path) }}
+          >
             {t('downloadToView')}
-          </a>
+          </button>
         </div>
       )}
       {pager.atCap && (

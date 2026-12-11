@@ -1725,6 +1725,29 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
   color: var(--dsw-alias-label-tertiary);
 }
 
+/* 第十三轮：图片类文件也落在这个面板上，现在真的把图显示出来（既是预览也是打印根节点）。
+   屏幕上按可用区域缩放（不裁切、不放大到糊），打印时的缩放由下面 @media print 里那条负责。 */
+.editorBinaryImage {
+  max-width: min(100%, 720px);
+  max-height: 60vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+}
+
+.editorBinaryImage img {
+  max-width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+}
+
+.editorBinaryActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .editorDownloadLink {
   display: inline-flex;
   align-items: center;
@@ -2759,6 +2782,16 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
   text-decoration: underline;
 }
 
+/* 第十三轮：大文件的下载改成按钮（与全插件共用同一个下载函数），样式必须跟原来的行内链接
+   一模一样——只把按钮的默认外观抹掉，颜色仍然继承所在通知条（不写死颜色）。 */
+button.largeFileDownload {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
 /* The notice's own "load all" action. It rides the notice's warn ink (the bar
    is a warning surface, not a toolbar) and sits flush right, with the download
    link beside it. `margin-left: auto` is what pins the PAIR to the far edge. */
@@ -2957,6 +2990,16 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
      哪些算 chrome 由 file-print.ts 现推类名（不写死 CSS 模块哈希）后加 .dsh-print-hide。 */
   :global(body.dsh-print-file) :global(.dsh-print-hide) {
     display: none !important;
+  }
+
+  /* 图片打印：按页宽缩放、不裁切（屏幕上为了塞进面板限过高度，打印时必须放开）。
+     这条对 markdown 里的图片同样生效——都是"按页宽、不裁"。 */
+  :global(body.dsh-print-file) [data-dsh-print-target] img {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    object-fit: contain !important;
   }
 }
 

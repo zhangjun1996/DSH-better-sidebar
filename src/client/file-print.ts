@@ -31,6 +31,8 @@
  *      结论出来再单独一轮处理）。
  */
 
+import { isStandaloneTouch } from './file-download.ts'
+
 /** 标记类与兜底容器都用**全局类名**（不走 CSS 模块哈希），这样 `@media print` 里能用
  *  `:global(...)` 命中，产物里也能直接 grep 到本轮标记串。 */
 export const PRINT_MARK = 'preview-print-20261211'
@@ -213,4 +215,46 @@ export function showPrintNotice(text: string): void {
 /** 自检与调试用：当前是不是在一次打印里（守卫状态）。 */
 export function isPrintingHere(): boolean {
   return printing
+}
+
+/* ── round12-pdf-image-20261211：PDF 与图片的打印口径（集中在这一处）───────────
+ * 用户口径（真机验收后定）：PDF 的「打印」= 打开让用户打印，不能静默下载，也不能把当前页面换掉。
+ * 实测记录（Edge 142，无头 + kiosk 打印，本机环回同源）：
+ *   - 「隐藏同源 iframe 指向 pdf → iframe.contentWindow.print()」产物里只有宿主页面（PDF 没进去）；
+ *   - 「打印专用容器里放可见 iframe + 顶层 window.print()」能把 PDF 画面送进去，但那是**位图**
+ *     （没有文字层）而且 1 页会变 3 页；浏览器自带查看器里打印才是清晰文字。
+ * 所以 PDF 走新标签页（浏览器自带查看器），图片走可见性法只印 <img>。 */
+
+/** 装机版为什么不许开新标签（**唯一判定处**，别散落）：iPhone 加到主屏的 standalone 里
+ *  `window.open` / `target=_blank` 极可能变成**顶层导航**——dsh 页面被换成 PDF 查看器且没有返回控件，
+ *  这正是第 9 轮实测过的形状（下载响应把页面吃掉、退不回 dsh）。装机版改走已验收的分享面板下载 +
+ *  可见提示。iOS 上 `window.open` 到底是「跳到 Safari」还是「吃掉当前页」**未验证**（本机无 iOS 环境），
+ *  真机验完再决定是否放开这里。 */
+export function openPdfInNewTabAllowed(): boolean {
+  return !isStandaloneTouch()
+}
+
+/** PDF 的「打印」：在点击回调里**同步**调 window.open（先 await 任何东西都会被弹窗拦截），
+ *  由用户在浏览器自带 PDF 查看器里打印。被拦 → 可见提示（绝不静默）；**绝不**顶层导航。 */
+export function printPdfViaNewTab(url: string, blockedText: string): boolean {
+  const opened = globalThis.window.open(url, '_blank', 'noopener')
+  if (opened === null) showPrintNotice(blockedText)
+  return opened !== null
+}
+
+/** 图片的「打印」：可见性法只印那张 <img>（不新标签、不导航、按页宽缩放不裁切）。
+ *  没有图片元素时也不静默：给同一句可见提示。 */
+export function printImagePreview(container: Element | null, noResponseText: string): boolean {
+  if (container === null) {
+    showPrintNotice(noResponseText)
+    return false
+  }
+  return printFilePreview({
+    target: container,
+    // 图片没有「全文文本」可兜底：拿不到图片就走上面的可见提示。
+    plainText: null,
+    forcePlain: false,
+    noResponseText,
+    plainTitle: '',
+  })
 }

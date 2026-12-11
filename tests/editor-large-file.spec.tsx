@@ -110,11 +110,12 @@ describe('TextEditor over-limit preview', () => {
       expect(container.textContent).toContain(
         t('previewOnlyNotice', { size: formatByteSize(SIZE), limit: MAX_EDITABLE_LABEL }),
       )
-      // (b) The download link points at the raw-bytes route.
-      const link = container.querySelector('a[download]')
+      // (b) The download is the SHARED action (same mark every viewer carries: 装机版走系统
+      // 分享面板、体积闸门都在同一个函数里)，并且这里不再自己写一条下载 anchor。
+      const link = container.querySelector('button[data-dsh-mark="preview-download-20261211"]')
       expect(link, 'the over-limit preview offers the download').not.toBeNull()
-      expect(link!.getAttribute('href')).toBe(downloadUrl(SCOPE, PATH))
       expect(link!.textContent).toBe(t('downloadToView'))
+      expect(container.querySelector(`a[href="${downloadUrl(SCOPE, PATH)}"]`), 'no hand-rolled download anchor').toBeNull()
       // (c) No editor is built at all: the component returns before the
       // CodeMirror host exists, which is what makes "no save" structural
       // rather than a hidden button.
@@ -155,7 +156,7 @@ describe('TextEditor over-limit preview', () => {
       // Same degraded path as the byte-limit refusal: no CodeMirror, no save.
       expect(container.querySelector('.cm-editor')).toBeNull()
       expect(container.querySelector('button[aria-label="Save"]')).toBeNull()
-      expect(container.querySelector('a[download]')).not.toBeNull()
+      expect(container.querySelector('button[data-dsh-mark="preview-download-20261211"]')).not.toBeNull()
       expect(readPage).toHaveBeenCalledWith(expect.anything(), PATH, 0)
     } finally {
       unmount()

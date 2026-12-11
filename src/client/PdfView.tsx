@@ -1,9 +1,11 @@
 /** Browser-native PDF preview with an always-available download fallback. */
 import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
-import { downloadUrl, mediaUrl, type SessionScope } from './api.ts'
+import { mediaUrl, type SessionScope } from './api.ts'
 import { t } from './locales.ts'
 import css from './sidebar.module.css'
+import { downloadSingleFile } from './file-download.ts'
+import { openPdfInNewTabAllowed, printPdfViaNewTab, showPrintNotice } from './file-print.ts'
 
 export function PdfView(props: { scope: SessionScope; path: string; title: string }) {
   const { scope, path, title } = props
@@ -86,9 +88,36 @@ export function PdfView(props: { scope: SessionScope; path: string; title: strin
   return (
     <div className={css.editorPdf}>
       <div className={css.editorPdfToolbar}>
-        <a className={css.editorDownloadLink} href={downloadUrl(scope, path)} download>
+        <button
+          type="button"
+          className={css.editorDownloadLink}
+          aria-label={t('download')}
+          title={t('download')}
+          data-dsh-mark="preview-download-20261211"
+          onClick={() => { downloadSingleFile({ sessionId: scope.sessionId, cwd: scope.cwd }, path) }}
+        >
           {t('downloadToView')}
-        </a>
+        </button>
+        {/* round12-pdf-image-20261211：PDF 的「打印」= 同步开新标签，由浏览器自带查看器打印
+            （实测：把 PDF 塞进父页打印管道只能出位图、页数还会变多）。装机版不开新标签，
+            改走分享面板下载 + 可见提示；判定集中在 file-print.ts 的 openPdfInNewTabAllowed。 */}
+        <button
+          type="button"
+          className={css.editorDownloadLink}
+          aria-label={t('print')}
+          title={openPdfInNewTabAllowed() ? t('printPdfNewTabHint') : t('printPdfStandaloneHint')}
+          data-dsh-mark="round12-print-scope-20261211"
+          onClick={() => {
+            if (!openPdfInNewTabAllowed()) {
+              downloadSingleFile({ sessionId: scope.sessionId, cwd: scope.cwd }, path)
+              showPrintNotice(t('printPdfStandaloneHint'))
+              return
+            }
+            printPdfViaNewTab(mediaUrl(scope, path), t('printPdfBlockedHint'))
+          }}
+        >
+          {t('print')}
+        </button>
       </div>
       <div className={css.editorPdfStage}>
         {load.status === 'loading' && <div className={css.editorPlaceholder}>{t('loading')}</div>}

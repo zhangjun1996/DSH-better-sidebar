@@ -21,7 +21,7 @@
 
 生效方式（重要）：改完**只刷新浏览器**；iPhone 装机版还要**彻底退出 App 再重开**。**不要**为了生效去关/开插件（会触发 pnpm 对齐 → 覆盖补丁），**绝不重启** `dsh-web.service`。
 
-## 2. 九轮一览
+## 2. 改动一览（按轮次）
 
 | 轮次 | 改了什么 | 为什么 | 涉及文件 | 状态 |
 | --- | --- | --- | --- | --- |
@@ -36,6 +36,9 @@
 | 10 | 文件列表**按名称排序改成自然序**（`file-2` 排在 `file-10` 前） | 字典序把 10 排到 2 前面，跟用户在文件管理器里的直觉不符 | 源码 `file-tree-sort.ts` + `FileTree.tsx` + CSS 注释 | 在线（真机待验） |
 | 10b | 「**变更**」视图的排序也改成同一套自然序 | 两个地方排序不能排成两种样子 | 源码 `changes/change-tree.ts` | 只在提交序列里，**未装机** |
 | 10c | 预览窗右上角那一排加「**下载**」「**打印**」（插在刷新之后、文件树开关之前；两处工具条共用同一实现） | 手机上打开一个文件后想存下来或打印，原来只能从侧栏行菜单绕；打印走浏览器打印 | 源码 `file-download.ts`、`file-print.ts`、`preview-actions.tsx`、`EditorHost.tsx`、`TextEditor.tsx`、`locales.ts`、`sidebar.module.css` | 只在提交序列里，**未装机**；iOS 能否打印待真机验（所以配了 1.5 秒可见提示兜底） |
+
+| 12① | **打印只印正文**：打印规则的选择器全部改成 `:global()`；打印根节点改自然排版（不再 `position:absolute` 搬运）；根节点到 body 每层放开 overflow/height 并把滚动偏移归零；根节点内部的工具条一类子树直接 `display:none` | 真机（桌面 Edge + EPSON）实测：标签栏 / 预览-编辑切换 / 工具条 / 状态区全印到纸上，正文左边还被裁。根因是 CSS 模块把 `body.dsh-print-file` 改名，那组打印规则一条都没命中 | 源码 `sidebar.module.css`、`file-print.ts` | 源码已改，**待真机复验** |
+| 12② | 图片 / PDF / 音视频 / 超限大文件的**下载全部改走同一个函数**（`file-download.ts`）；图片显示出来并能打印（可见性法只印 `<img>`）；PDF 的「打印」= **同步开新标签页**，在浏览器自带 PDF 查看器里打印；被弹窗拦截 / 装机版都有可见提示 | 手机上打开 pdf、图片原本只能"下载来查看"，没有打印入口；把 PDF 塞进父页打印管道实测只能出位图且页数会变多 | 源码 `binary-download.tsx`、`PdfView.tsx`、`builtins/media-preview.tsx`、`LargeFileView.tsx`、`file-print.ts`、`locales.ts` + 19 份词典、`sidebar.module.css`、`tests/editor-large-file.spec.tsx` | 源码已改，**待真机复验**（iOS standalone 行为未验证） |
 
 ## 3. 每轮的关键约束与代价（当时的判断依据）
 
@@ -142,6 +145,21 @@ bash build-all.sh                        # 从官方原版按轮重放，逐轮�
   `builtinFolderIcon` 也从 `(expanded, 14)` 变成 `(14)`（三处调用点）。
 - **`pnpm test` 里有一条上游自带的失败**：`tests/git.spec.ts > never lets a branch operand reach
   git as an option (checkout)`，官方 v0.33.0 干净工作树上同样失败（本机 git 2.43.0）→ 不是我们引入的。
+
+## 已知限制（打印与下载，第十二轮实测后写死）
+
+- **PDF 的「打印」不是直接出纸**：点它 = **新标签页**打开该文件的 URL，由浏览器自带 PDF 查看器打印（文字清晰）。
+  原因（本机 Edge 142 无头 + kiosk 打印实测）：把 PDF 塞进父页打印管道——隐藏同源 iframe +
+  `iframe.contentWindow.print()` 产物里**只有宿主页面**（PDF 根本没进去）；改成"打印媒体里可见的 iframe"
+  能把画面送进去，但那是**位图（没有文字层）**而且**1 页会变 3 页**。
+- **装机版（`navigator.standalone`）不调 `window.open`**：走已验收的分享面板下载 + 可见提示
+  「存到『文件』后再打开打印」。判定集中在 `file-print.ts` 的 `openPdfInNewTabAllowed()` 一处。
+  原因：standalone 里新标签极可能变成**顶层导航**，把 dsh 页面换成 PDF 查看器且没有返回控件（第 9 轮实测过的形状）。
+  **iOS 上 `window.open` 到底是跳 Safari 还是吃掉当前页 → 未验证**，真机验完再决定要不要放开。
+- **图片打印按页宽缩放、不裁切**（`@media print` 里对 `[data-dsh-print-target] img` 统一放开）。
+- **深色主题打印**：兜底容器颜色只能取主题令牌（`--dsw-alias-label-primary`，插件没有硬编码颜色的豁免面），
+  深色主题下印出来会偏浅 —— 待真机验完单独处理。
+- **`pnpm test:mount` 从未跑过**（本机没有浏览器/Chromium 挂载环境），PATCHES.md「未验证项」照此登记。
 
 ## 版本号约定
 
