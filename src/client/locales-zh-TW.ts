@@ -757,4 +757,18 @@ export const zhTW: Record<string, string> = {
   pluginPrInboxDesc: "用「我提出的 / 待我審查 / 我合併的」三個分類檢視目前工作區的 GitHub PR；可在面板內閱讀正文、評論摘要與變更檔案清單，沿用本機 gh 登入，唯讀",
   pluginBioviewerName: 'BioViewer 分子預覽',
   pluginBioviewerDesc: '為 better-sidebar 預覽 PDB / mmCIF / MRC 密度圖 / 小分子和 Chimera .cmm 標記（含 .gz），提供 BioViewer 工作區標籤，以及 bio_open / bio_add 工具',
+  // 这些键先前只落在 zh/en 里，其它词典缺了会让 tests/locales.spec.ts 的键集合对齐检查失败；
+  // 译文还没补，先取英文值，保证界面不会退回到中文。
+  archiveSaveToFiles: 'Save to Files',
+  archiveReadyHint: "Archive ready - tap Save to Files (it gets dropped if you don't, and you would pack it again)",
+  archiveStale: 'The archive was consumed or expired - pack it again',
+  archiveTooLarge: 'Large archive - downloading it directly (on iPhone this opens a system preview page)',
+  archiveTimedOut: 'Still packing - timed out, please pack again',
+  archiveDropped: 'The packed file was not saved - please pack it again',
+  archiveBusyStill: 'The previous archive is still packing - please wait',
+  rowMoreActions: 'More actions',
+  print: 'Print',
+  printBrowserHint: 'Print (opens the browser print dialog)',
+  printPlainTextTitle: 'This prints the full plain text (source), not the rendered preview',
+  printNoResponse: 'This entry did not respond to printing — use “Download” to save the file to the iPhone Files app, then share it from Files to print',
 }

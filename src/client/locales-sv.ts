@@ -725,4 +725,18 @@ export const sv: Record<string, string> = {
   pluginPrInboxDesc: "GitHub-PR:er för aktuell arbetsyta i tre grupper — skapade av mig / väntar på min granskning / mergade av mig — med text, kommentarssammanfattning och ändrade filer i panelen; skrivskyddat via din lokala gh-inloggning",
   pluginBioviewerName: 'BioViewer',
   pluginBioviewerDesc: 'Mol*-förhandsvisning (PDB / mmCIF / MRC-kartor / små molekyler och Chimera-.cmm-markörer, inklusive .gz) i better-sidebar-redigeraren, plus en BioViewer-arbetsytflik och bio_open / bio_add',
+  // 这些键先前只落在 zh/en 里，其它词典缺了会让 tests/locales.spec.ts 的键集合对齐检查失败；
+  // 译文还没补，先取英文值，保证界面不会退回到中文。
+  archiveSaveToFiles: 'Save to Files',
+  archiveReadyHint: "Archive ready - tap Save to Files (it gets dropped if you don't, and you would pack it again)",
+  archiveStale: 'The archive was consumed or expired - pack it again',
+  archiveTooLarge: 'Large archive - downloading it directly (on iPhone this opens a system preview page)',
+  archiveTimedOut: 'Still packing - timed out, please pack again',
+  archiveDropped: 'The packed file was not saved - please pack it again',
+  archiveBusyStill: 'The previous archive is still packing - please wait',
+  rowMoreActions: 'More actions',
+  print: 'Print',
+  printBrowserHint: 'Print (opens the browser print dialog)',
+  printPlainTextTitle: 'This prints the full plain text (source), not the rendered preview',
+  printNoResponse: 'This entry did not respond to printing — use “Download” to save the file to the iPhone Files app, then share it from Files to print',
 }

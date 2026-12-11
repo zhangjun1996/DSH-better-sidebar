@@ -740,4 +740,18 @@ export const id: Record<string, string> = {
   pluginPrInboxDesc: "PR GitHub dari workspace saat ini dalam tiga kelompok — yang saya buat / menunggu review saya / yang saya merge — dengan isi, ringkasan komentar, dan daftar file yang berubah di panel; hanya-baca melalui login gh lokal Anda",
   pluginBioviewerName: 'BioViewer',
   pluginBioviewerDesc: 'Pratinjau berkas Mol* (PDB / mmCIF / peta MRC / molekul kecil dan penanda Chimera .cmm, termasuk .gz) di editor better-sidebar, plus tab ruang kerja BioViewer dan alat bio_open / bio_add',
+  // 这些键先前只落在 zh/en 里，其它词典缺了会让 tests/locales.spec.ts 的键集合对齐检查失败；
+  // 译文还没补，先取英文值，保证界面不会退回到中文。
+  archiveSaveToFiles: 'Save to Files',
+  archiveReadyHint: "Archive ready - tap Save to Files (it gets dropped if you don't, and you would pack it again)",
+  archiveStale: 'The archive was consumed or expired - pack it again',
+  archiveTooLarge: 'Large archive - downloading it directly (on iPhone this opens a system preview page)',
+  archiveTimedOut: 'Still packing - timed out, please pack again',
+  archiveDropped: 'The packed file was not saved - please pack it again',
+  archiveBusyStill: 'The previous archive is still packing - please wait',
+  rowMoreActions: 'More actions',
+  print: 'Print',
+  printBrowserHint: 'Print (opens the browser print dialog)',
+  printPlainTextTitle: 'This prints the full plain text (source), not the rendered preview',
+  printNoResponse: 'This entry did not respond to printing — use “Download” to save the file to the iPhone Files app, then share it from Files to print',
 }

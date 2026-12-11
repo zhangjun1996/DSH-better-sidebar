@@ -734,4 +734,18 @@ export const ko: Record<string, string> = {
   pluginPrInboxDesc: "현재 워크스페이스의 GitHub PR을 「내가 올린 / 내 리뷰 대기 / 내가 병합한」 세 구역으로 표시합니다. 패널에서 본문·댓글 요약·변경 파일 목록을 읽을 수 있고, 로컬 gh 로그인을 사용하는 읽기 전용 플러그인입니다",
   pluginBioviewerName: 'BioViewer',
   pluginBioviewerDesc: 'better-sidebar 편집기에서 PDB / mmCIF / MRC 맵 / 소분자 및 Chimera .cmm 마커(.gz 포함)를 Mol*로 미리보기하며, BioViewer 작업 공간 탭과 bio_open / bio_add 도구를 제공',
+  // 这些键先前只落在 zh/en 里，其它词典缺了会让 tests/locales.spec.ts 的键集合对齐检查失败；
+  // 译文还没补，先取英文值，保证界面不会退回到中文。
+  archiveSaveToFiles: 'Save to Files',
+  archiveReadyHint: "Archive ready - tap Save to Files (it gets dropped if you don't, and you would pack it again)",
+  archiveStale: 'The archive was consumed or expired - pack it again',
+  archiveTooLarge: 'Large archive - downloading it directly (on iPhone this opens a system preview page)',
+  archiveTimedOut: 'Still packing - timed out, please pack again',
+  archiveDropped: 'The packed file was not saved - please pack it again',
+  archiveBusyStill: 'The previous archive is still packing - please wait',
+  rowMoreActions: 'More actions',
+  print: 'Print',
+  printBrowserHint: 'Print (opens the browser print dialog)',
+  printPlainTextTitle: 'This prints the full plain text (source), not the rendered preview',
+  printNoResponse: 'This entry did not respond to printing — use “Download” to save the file to the iPhone Files app, then share it from Files to print',
 }
