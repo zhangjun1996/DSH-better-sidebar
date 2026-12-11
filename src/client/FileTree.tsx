@@ -327,6 +327,15 @@ interface RowActions {
    */
   more(event: MouseEvent<HTMLButtonElement>, path: string, isDir: boolean): void
   reference(path: string, isDir: boolean): void
+  /**
+   * rootrow-touched-20261208: name the row the user just pressed, so that row's
+   * end-of-row buttons appear (see touched-row-20261208 in sidebar.module.css).
+   * The workspace ROOT row needs this INSTEAD of `activate`: it has no activation
+   * at all (pressing the workspace folder row must not open anything), yet on a
+   * phone there is no hover, so without it the root row's reference chip could
+   * never be reached. Write-only: no selection, no opening, no expansion.
+   */
+  markTouched(path: string): void
   /** Run one externally registered file action (feature `fileActions`). */
   fileAction(id: string, path: string, isDir: boolean): void
   dragOver(event: DragEvent<HTMLDivElement>, dir: string): void
@@ -662,20 +671,33 @@ interface RootRowProps {
   /** A change exists at or below the root (tinted). */
   gitChanged: boolean
   copied: boolean
+  /** rootrow-touched-20261208: this row is the one the user last pressed. */
+  touched: boolean
   actions: RowActions
 }
 
 const RootRow = memo(function RootRow(props: RootRowProps): ReactNode {
-  const { path, iconsVersion, service, dropTarget, gitChanged, copied, actions } = props
+  const { path, iconsVersion, service, dropTarget, gitChanged, copied, touched, actions } = props
   void iconsVersion
   const icon = service !== undefined ? service.folderIcon(path, true, 14) : builtinFolderIcon(14)
   return (
     <div
-      className={clsx(css.explorerRow, dropTarget && css.explorerRowDropTarget)}
+      className={clsx(
+        css.explorerRow,
+        dropTarget && css.explorerRowDropTarget,
+        // rootrow-touched-20261208: the same marker the file/directory rows use.
+        touched && css.explorerRowTouched,
+      )}
       style={{ paddingLeft: 6 }}
       // The root row prints only the workspace folder's BASENAME, so it needs
       // the full path on hover like every other row.
       title={path}
+      // rootrow-touched-20261208: pressing the root row only NAMES it, which is
+      // what makes its reference chip reachable on a phone (no hover there). The
+      // root row had no click listener before and gains no activation now: this
+      // opens nothing, selects nothing and expands nothing. The click is not
+      // stopped, so every ancestor sees exactly the events it used to.
+      onClick={() => { actions.markTouched(path) }}
       onDragOver={(event) => { actions.dragOver(event, path) }}
       onDrop={(event) => { actions.drop(event, path, true) }}
       onContextMenu={(event) => { actions.contextMenu(event, path, true) }}
@@ -1732,6 +1754,9 @@ export function FileTree(props: {
     takeLongPressClick,
     more: handleRowMore,
     reference: handleReference,
+    // rootrow-touched-20261208: write-only, see RowActions.markTouched. A useState
+    // setter is stable, so it needs no entry in the dependency list below.
+    markTouched: (path: string) => { setTouchedPath(path) },
     fileAction: handleFileAction,
     dragOver: handleRowDragOver,
     drop: handleDrop,
@@ -2730,6 +2755,9 @@ export function FileTree(props: {
             dropTarget={dropTarget === root}
             gitChanged={gitStatus.dirHasChanges(root)}
             copied={copiedPath === root}
+            // rootrow-touched-20261208: one value names every row in the tree, so
+            // pressing another row takes the marker away from this one.
+            touched={touchedPath === root}
             actions={actions}
           />
           {renderLevel(root, 1)}
