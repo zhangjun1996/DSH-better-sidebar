@@ -430,6 +430,8 @@ export const es: Record<string, string> = {
   settingsConflict: "El ajuste cambió en otra ventana; vuelve a intentarlo",
   binaryNoPreview: "Este tipo de archivo no se puede previsualizar",
   downloadToView: "Descárgalo para verlo",
+  downloadShareUnavailable: 'This device cannot hand the file to the system share sheet — using the normal download instead',
+  downloadShareFailed: 'The share sheet did not open (or the share did not finish) — using the normal download instead',
   settingsSubagentTitle: "Activar automáticamente la página Tareas cuando aparece un subagente",
   settingsSubagentDesc: "Cuando la conversación actual genera un nuevo subagente, se crea la página Tareas en la tarjeta lateral y se marca con un punto de no leído; si una tarjeta lateral ya está expandida en otra página, se deja como está en lugar de tomar el control; haz clic en el punto para ir allí; en ventanas anchas también se expande la tarjeta lateral, mientras que los cajones a pantalla completa de las vistas estrechas no se abren a la fuerza; desactívalo para dejar de crearla automáticamente",
   settingsJobsTitle: "Activar automáticamente la página Tareas con un nuevo trabajo en segundo plano",

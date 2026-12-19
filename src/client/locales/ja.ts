@@ -439,6 +439,8 @@ export const ja: Record<string, string> = {
   settingsConflict: '設定が別のウィンドウで変更されました、再試行してください',
   binaryNoPreview: 'このファイル形式はプレビューできません',
   downloadToView: 'ダウンロードして表示',
+  downloadShareUnavailable: 'This device cannot hand the file to the system share sheet — using the normal download instead',
+  downloadShareFailed: 'The share sheet did not open (or the share did not finish) — using the normal download instead',
   settingsSubagentTitle: 'サブエージェント検出時にタスク管理ページを自動的にアクティブ化',
   settingsSubagentDesc: '現在の会話で新しいサブエージェントが発生したとき、サイドカードにタスク管理ページを作成し未読ドットを表示する。右カラムが別のページを展開中の場合はフォーカスを奪わない（ドットをクリックすれば移動できる）。広い画面ではサイドカードも展開するが、狭い画面では全画面ドロワーを強制的に開かない。オフにすると自動作成しない',
   settingsJobsTitle: '新規バックグラウンドタスク時にタスク管理ページを自動的にアクティブ化',

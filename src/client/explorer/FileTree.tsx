@@ -55,7 +55,9 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { SiCursor, SiZedindustries } from 'react-icons/si'
 import { VscFolderOpened, VscLinkExternal, VscPin, VscPinned } from 'react-icons/vsc'
-import { api, archiveBuild, archiveDownloadUrl, archiveStatus, downloadUrl, SidebarApiError, type FsEntry, type FsLevel } from '../shell/api.ts'
+import { api, archiveBuild, archiveDownloadUrl, archiveStatus, SidebarApiError, type FsEntry, type FsLevel } from '../shell/api.ts'
+/* pwa-share-20261220: 单文件下载的出口（装机版走系统分享面板，其余照旧），判定与兜底都在那一个模块里。 */
+import { downloadSingleFile } from '../shell/file-download.ts'
 import { compactChain, compactLoadTargets } from './file-tree-compact.ts'
 import { DEFAULT_FILE_TREE_SORT, sortEntries, type FileTreeSort } from './file-tree-sort.ts'
 import { FS_TREES_MAX_PATHS } from '../../shared/fs-batch.ts'
@@ -2001,15 +2003,16 @@ export function FileTree(props: {
     return []
   }
 
-  /** Download a file through the host route (raw bytes, binary-safe). */
+  /**
+   * pwa-share-20261220 — the single file-download exit. Non-standalone keeps the exact
+   * anchor download this function used to do (bytes via the host route, binary-safe);
+   * an installed PWA hands the bytes to the OS share sheet instead, because navigating
+   * the top-level document to an `attachment` response strands it on an unclosable
+   * system file page (WebKit Bug 290847). The decision, the fallback and the visible
+   * notice all live in `shell/file-download.ts` — one place, not six.
+   */
   const downloadFile = (path: string): void => {
-    const url = downloadUrl({ sessionId, cwd }, path)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.style.display = 'none'
-    document.body.appendChild(anchor)
-    anchor.click()
-    anchor.remove()
+    downloadSingleFile({ sessionId, cwd }, path)
   }
 
   /**

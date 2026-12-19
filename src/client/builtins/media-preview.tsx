@@ -22,6 +22,8 @@ import { downloadUrl } from '../shell/api.ts'
 import type { FileViewerProps } from '../service.ts'
 import { t } from '../locales/index.ts'
 import { DownloadLink, FallbackPane } from '../ui/index.ts'
+/* pwa-share-20261220: 装机版（加到主屏）里这条下载改走系统分享面板；判定与回退都在这一处。 */
+import { fileDownloadClick } from '../shell/file-download.ts'
 import css from '../editor/preview.module.css'
 
 /** Extensions rendered with an `<audio>` transport instead of a video stage. */
@@ -69,7 +71,7 @@ export function MediaPreview(props: FileViewerProps): ReactNode {
       {/* The download escape hatch stays for every state: a container the
           bundled ffmpeg cannot decode (an exotic codec, a damaged file) must
           still end in a file the user can take elsewhere. */}
-      <DownloadLink href={downloadUrl(scope, path)}>{t('download')}</DownloadLink>
+      <DownloadLink href={downloadUrl(scope, path)} onClick={fileDownloadClick(scope, path)}>{t('download')}</DownloadLink>
     </div>
   )
 }

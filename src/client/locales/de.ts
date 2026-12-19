@@ -427,6 +427,8 @@ export const de: Record<string, string> = {
   settingsConflict: 'Die Einstellung wurde in einem anderen Fenster geändert – bitte erneut versuchen',
   binaryNoPreview: 'Dieser Dateityp kann nicht in der Vorschau angezeigt werden',
   downloadToView: 'Zum Ansehen herunterladen',
+  downloadShareUnavailable: 'This device cannot hand the file to the system share sheet — using the normal download instead',
+  downloadShareFailed: 'The share sheet did not open (or the share did not finish) — using the normal download instead',
   settingsSubagentTitle: 'Aufgaben-Seite bei einem neuen Subagenten automatisch aktivieren',
   settingsSubagentDesc: 'Wenn die aktuelle Unterhaltung einen neuen Subagenten erzeugt, wird die Aufgaben-Seite in der Seitenkarte angelegt und mit einem Ungelesen-Punkt markiert; eine Seitenkarte, die bereits eine andere Seite zeigt, wird nicht übernommen – ein Klick auf den Punkt führt dorthin; auf breiten Ansichten wird zusätzlich die Seitenkarte ausgeklappt, auf schmalen Ansichten wird das Öffnen der Vollbild-Schublade nicht erzwungen; ausschalten, um sie nicht mehr automatisch anzulegen',
   settingsJobsTitle: 'Aufgaben-Seite bei einer neuen Hintergrundaufgabe automatisch aktivieren',

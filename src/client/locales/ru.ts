@@ -438,6 +438,8 @@ export const ru: Record<string, string> = {
   settingsConflict: 'Настройки были изменены в другом окне — повторите',
   binaryNoPreview: 'Этот тип файла не поддерживает предпросмотр',
   downloadToView: 'Скачать для просмотра',
+  downloadShareUnavailable: 'This device cannot hand the file to the system share sheet — using the normal download instead',
+  downloadShareFailed: 'The share sheet did not open (or the share did not finish) — using the normal download instead',
   settingsSubagentTitle: 'Автоматически активировать страницу «Задачи» при появлении субагента',
   settingsSubagentDesc: 'При появлении нового субагента в текущей сессии страница «Задачи» создаётся в боковой панели и помечается точкой непрочитанного; панель, уже развёрнутая на другой странице, не перехватывается — нажмите на точку, чтобы перейти; на широких экранах боковая панель также разворачивается, а на узких полноэкранная выдвижная панель не открывается принудительно; отключите, чтобы страница больше не создавалась автоматически',
   settingsJobsTitle: 'Автоматически активировать страницу «Задачи» при появлении новой фоновой задачи',

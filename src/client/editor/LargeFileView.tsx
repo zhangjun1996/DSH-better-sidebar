@@ -34,6 +34,8 @@ import { isJsonlPath, isTreeRecord, parseRecord, summarizeRecord } from './jsonl
 import { splitLines, useTextPager } from './text-pages.ts'
 import { t } from '../locales/index.ts'
 import { ActionButton, DownloadLink, EmptyState, IconButton, LoadingIndicator, Notice } from '../ui/index.ts'
+/* pwa-share-20261220: 超限大文件的下载出口同样只在这一处接管（超过 64 MiB 会退回浏览器流式存盘）。 */
+import { fileDownloadClick } from '../shell/file-download.ts'
 import css from './preview.module.css'
 import editorCss from './editor.module.css'
 
@@ -177,7 +179,7 @@ export function LargeFileView(props: {
               })
               : t('loadAll')}
           </ActionButton>
-          <DownloadLink href={downloadUrl(scope, path)}>{t('downloadToView')}</DownloadLink>
+          <DownloadLink href={downloadUrl(scope, path)} onClick={fileDownloadClick(scope, path)}>{t('downloadToView')}</DownloadLink>
         </div>
       )}
       {pager.atCap && (

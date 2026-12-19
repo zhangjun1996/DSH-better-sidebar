@@ -180,13 +180,18 @@ export function DownloadLink(props: {
   children: ReactNode
   variant?: 'button' | 'inline'
   className?: string | undefined
+  /* pwa-share-20261220: 纯管道，不带策略。装机版要在这一条链接上改走系统分享面板
+     （见 `shell/file-download.ts` 的 `fileDownloadClick`）：处理函数自己决定要不要
+     `preventDefault`。不传这个属性时，这个组件的行为与原来**一字不差**。 */
+  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
 }): ReactNode {
-  const { href, children, variant = 'button', className } = props
+  const { href, children, variant = 'button', className, onClick } = props
   return (
     <a
       className={clsx(css.downloadLink, variant === 'inline' && css.downloadLinkInline, className)}
       href={href}
       download
+      onClick={onClick}
     >
       {children}
     </a>

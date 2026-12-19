@@ -433,6 +433,8 @@ export const fr: Record<string, string> = {
   settingsConflict: 'Les réglages ont été modifiés par une autre fenêtre, veuillez réessayer',
   binaryNoPreview: 'Ce type de fichier ne prend pas en charge l’aperçu',
   downloadToView: 'Télécharger pour consulter',
+  downloadShareUnavailable: 'This device cannot hand the file to the system share sheet — using the normal download instead',
+  downloadShareFailed: 'The share sheet did not open (or the share did not finish) — using the normal download instead',
   settingsSubagentTitle: 'Activer automatiquement la page Gestion des tâches lorsqu’un sous-agent apparaît',
   settingsSubagentDesc: 'Lorsqu’un nouveau sous-agent est créé dans la session actuelle, la page Gestion des tâches est créée dans la carte latérale et marquée d’un point non lu ; une carte latérale déjà déployée sur une autre page n’est pas reprise — cliquez sur le point pour vous y rendre ; sur les écrans larges, la carte latérale est aussi déployée, tandis que sur les écrans étroits le tiroir plein écran n’est pas ouvert de force ; désactivez pour ne plus la créer automatiquement',
   settingsJobsTitle: 'Activer automatiquement la page Gestion des tâches à l’arrivée d’une tâche d’arrière-plan',

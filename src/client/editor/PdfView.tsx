@@ -5,6 +5,8 @@ import { downloadUrl, mediaUrl, type SessionScope } from '../shell/api.ts'
 import { t } from '../locales/index.ts'
 import { LoadingIndicator } from '../ui/LoadingIndicator.tsx'
 import { DownloadLink, ErrorBlock } from '../ui/index.ts'
+/* pwa-share-20261220: 装机版里这条下载改走系统分享面板（非装机版一字不改）。 */
+import { fileDownloadClick } from '../shell/file-download.ts'
 import css from './preview.module.css'
 import workbenchCss from '../shell/workbench.module.css'
 
@@ -89,7 +91,7 @@ export function PdfView(props: { scope: SessionScope; path: string; title: strin
   return (
     <div className={css.editorPdf}>
       <div className={css.editorPdfToolbar}>
-        <DownloadLink href={downloadUrl(scope, path)}>{t('downloadToView')}</DownloadLink>
+        <DownloadLink href={downloadUrl(scope, path)} onClick={fileDownloadClick(scope, path)}>{t('downloadToView')}</DownloadLink>
       </div>
       <div className={css.editorPdfStage}>
         {load.status === 'loading' && <LoadingIndicator centered />}
