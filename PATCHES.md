@@ -5,9 +5,15 @@
 
 ## 0. 一句话结论
 
-本轮只带**一条**改动：**在手机上按住文件行约 0.5 秒会弹出行菜单**（含工作区根行）。
-我们以前做过的其它改动（自然序排序、行尾「⋯」按钮、@文件常驻、装机版分享下载、
-打包下载安全退出、预览窗下载/打印、PDF 阅读器菜单）**这一轮一律不带**。
+分支上现在带**两条**改动：
+
+1. **在手机上按住文件行约 0.5 秒会弹出行菜单**（含工作区根行）——已随
+   `v0.35.1-patched.1` 发布，见下面第 1–3 节。
+2. **装机版（加到主屏的 PWA）里点「下载」改走系统分享面板**——第十六轮做的，
+   标记串 `pwa-share-20261220`，见下面第 6 节；**尚未发布**（发布顺序由 lead 定）。
+
+我们以前做过的其它改动（自然序排序、行尾「⋯」按钮、@文件常驻、
+打包下载安全退出、预览窗下载/打印、PDF 阅读器菜单）**这条线上不带**。
 
 ## 1. 这条改动解决什么
 
@@ -110,3 +116,60 @@ iPhone Safari：打开会话侧栏 → 手指按住某个文件名不动约半�
 | 新 spec 6 条 | ✅ 全过，并经两次反向控制确认有牙齿 |
 | iPhone 真机长按 | **未验证**（本机无 iOS 环境） |
 | `pnpm test:mount` | **未验证**（本机无挂载环境） |
+
+## 6. 第二条改动：装机版里单文件下载改走系统分享面板（`pwa-share-20261220`）
+
+### 6.1 解决什么
+iOS 装机版**没有下载管理器**。原来那条下载出口（`downloadUrl(...)` + `<a download>`，
+靠把顶层文档导航到带 `Content-Disposition: attachment` 的响应）在装机版里会换成一个
+**关不掉的系统文件页**（WebKit Bug 290847），dsh 页面就地没了 —— 用户点「下载」等于把当前页面丢掉。
+改法：把字节取进内存 → 造 `File` → `navigator.share({files})` 交给系统分享面板，
+用户从中选「存储到 "文件"」/AirDrop/其它 app，**dsh 页面原地不动**。
+
+### 6.2 落在哪里（改动面就这些，别处一律没碰）
+| 文件 | 落点 |
+| --- | --- |
+| `src/client/shell/file-download.ts`（新） | 判定 + 分享链 + 回退 + 出口，**只此一处**：`isStandaloneHere`、`canShareFilesHere`、`downloadThroughAnchor`、`shareSavedFile`、`downloadSingleFile`、`fileDownloadClick`、常量 `SHARE_MAX_BYTES = 64 MiB` |
+| `src/client/shell/transient-notice.ts`（新） | 通用一次性可见提示（看得见 / 只一条 / 8 秒自摘）。本轮唯一使用者是这里的兜底 |
+| `src/client/shell/shell.module.css` | `:global(.dsh-transient-notice)` 一段，配色与阴影全用主题令牌（`--ds-sidebar-shadow-popover`，被 `tests/contracts/ui-consistency.spec.ts` 逼出来的写法） |
+| `src/client/explorer/FileTree.tsx` | 行菜单「下载」的出口换成 `downloadSingleFile({sessionId, cwd}, path)`（原来那段 anchor 代码搬进 `downloadThroughAnchor`，语义一字未改） |
+| `src/client/ui/kit.tsx` | `DownloadLink` 多一个**可选** `onClick`（纯管道、不带策略；不传时组件行为一字不差） |
+| 四处查看器：`builtins/media-preview.tsx`、`editor/LargeFileView.tsx`、`editor/PdfView.tsx`、`editor/BinaryDownload.tsx` | 各自那条 `<DownloadLink>` 上挂 `onClick={fileDownloadClick(scope, path)}` |
+| `src/client/locales/index.ts` + `locales/{de,es,fr,ja,pt,ru}.ts` | 两个新键 `downloadShareUnavailable` / `downloadShareFailed`（八份词典同步，`tests/contracts/locales.spec.ts` 有键集相等守卫） |
+
+### 6.3 四条行为约束
+1. **面板必须紧跟点击手势**：点击回调里同步发起，路上只允许 `fetch` 与读 body 两次 await；
+   任何多余 await 会把 iOS 的 transient activation 吃掉，面板就弹不出来（旧线踩过）。
+2. **能力判定不嗅探 UA**：装机版用 `matchMedia('(display-mode: standalone)') || navigator.standalone`；
+   能力用空 `File` 探针现场问 `navigator.canShare`。UA 里既没有"装机版"这个状态，也拦不住
+   iPadOS 桌面模式/套壳浏览器，猜错还会把本来正常的下载换成一次可能被挡的分享。
+3. **兜底必须看得见**：`canShare` 为假、`share` 抛非取消错误、响应非 2xx → 回退原 anchor 出口
+   （`fallbackOnce` 保证**只回退一次**）＋一句一次性提示。
+   超过 64 MiB 是个例外：**静默**回退（这是为内存刻意选的路径，不是故障）。
+4. **取消静默**：用户在面板里取消（`AbortError`）→ 不回退、不提示、不报错。
+   另外：**非装机版（手机浏览器网页版、桌面）一字未改**，连点击事件都不拦。
+
+### 6.4 怎么验
+仓库内 spec：`tests/files/file-download-share.spec.tsx`（挂真 `FileTree` / 真 `DownloadLink`，7 条）
+① 装机版走 `share`，且收到的 `File` 名字=被点那个文件、字节数对，anchor 0 次；
+② 反向：非装机版走 anchor、`share` 0 次；③ `canShare` 假 → anchor＋可见提示（并验 8 秒自摘）；
+④ `share` 抛错 → anchor＋提示且**只回退一次**；⑤ `AbortError` → 安静（anchor 0、提示 0）；
+⑥ 超过 64 MiB → 直接 anchor、不读 body、无提示；⑦ 查看器那条链接装机版 `defaultPrevented`、网页版不拦。
+**三条反向控制实测有牙齿**：把 `isStandaloneHere()` 写死 `return false` → ①③④⑤⑦ 挂（5 挂 2 过）；
+删掉 `AbortError` 那行 → 只有 ⑤ 挂；把提示调用去掉 → 只有 ③④ 挂；三处都改回原样才提交。
+
+真机（本机无 iOS 环境，必须补）：装机版里点某个文件的「下载」→ 应弹出系统分享面板
+（可选「存储到 "文件"」），**dsh 页面不能被换走**；选「存储到文件」后文件真的落到"文件" app；
+网页版 Safari 与桌面 Chrome 点下载行为与改动前一致（直接进下载管理器/下载目录）；
+iOS 15 以下（`canShare` 为假）应看到兜底下载＋一句提示。
+
+### 6.5 本轮这条的已验收 / 未验收
+| 项 | 状态 |
+| --- | --- |
+| 新 spec 7 条 | ✅ 全过，三条反向控制确认有牙齿 |
+| `pnpm run typecheck` | 只剩官方自带的那一处报错，**没有新增** |
+| `tests/contracts/locales.spec.ts`（词典键集相等） | ✅ 19 过 |
+| `tests/contracts/ui-consistency.spec.ts` + `theme.spec.ts`（皮肤令牌） | ✅ 过（第一版手写 `box-shadow` 被契约挡下，已换成令牌） |
+| iPhone 装机版真机 | **未验证**（本机无 iOS 环境） |
+| `pnpm test:mount` | **未验证**（本机无挂载环境） |
+| 大文件真实 >64 MiB 的下载 | **未验证**（只在 spec 里用声明的 `content-length` 模拟） |

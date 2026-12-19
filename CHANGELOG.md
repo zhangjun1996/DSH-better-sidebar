@@ -2,6 +2,12 @@
 
 > 本文档收录 dsh-better-sidebar 的完整发布历史（最新版摘要见 [README](README_ZH.md)；同步发布于 [GitHub Releases](https://github.com/omdsh-dev/DSH-better-sidebar/releases)）。
 
+### 待发布（补丁线第二条，版本号由发布时决定）
+
+- 📤 **装机版（加到主屏的 PWA）里点「下载」不再把页面换走**：iOS 装机版没有下载管理器，原来的 `<a download>` 会把顶层文档导航到一个**关不掉的系统文件页**（WebKit Bug 290847），dsh 页面就地没了。现在装机版改成把字节取进内存 → `navigator.share({files})` 交给**系统分享面板**，用户从中选「存储到 "文件"」/AirDrop/其它 app，页面原地不动。判定只用两个真实信号（`display-mode: standalone` 与 `navigator.standalone`）＋一个 `canShare` 空文件探针，**不嗅探 UA**；拿不到面板时**回退原来的下载并说一句为什么换了路**；用户在面板里取消保持安静；超过 64 MiB 不在页面内存里缓冲、直接走浏览器自己的下载。**手机浏览器网页版与桌面行为一字未改。**
+  - 🧪 测试：`tests/files/file-download-share.spec.tsx` 7 条（分享收到的文件名与字节数、非装机版走原出口、`canShare` 假回退＋提示、分享抛错只回退一次、取消静默、超限直连下载、查看器链接两条路径）。
+  - 📚 说明：`PATCHES.md` 第 6 节。
+
 ### v0.35.1-patched.1（我们私有补丁线，未发市场）
 
 - 🖐 **手机上按住文件行就能出行菜单**：iOS Safari 从不为"按住"派发 `contextmenu`，手机也没有右键，所以行菜单（复制路径 / 引用 / 下载 / 新建…）在触屏上此前根本打不开。现在按住一行不动 480 毫秒就用与右键**同一个入口**（`openRowMenuAt`）打开**同一个菜单**；手指移动超过 10 像素算滚动、取消按压；长按后 iOS 补发的那一次 click 会被吃掉一次（只吃一次、800 毫秒自动复位），所以不会"弹了菜单又打开文件"。工作区**根行**（以前它连按压监听都没有）也接上，长按拿到目录菜单。文件名一段加 `-webkit-touch-callout: none` / `user-select: none`，否则 iOS 的系统选择气泡会在计时器到点前取消按压。

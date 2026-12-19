@@ -4,6 +4,12 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
+### Pending release (second change on the patch line; version decided at release time)
+
+- 📤 **In an installed PWA, "Download" no longer navigates the page away**: iOS has no download manager, so the old `<a download>` sent the top-level document to an **unclosable system file page** (WebKit Bug 290847) and the dsh page was gone. An installed PWA now reads the bytes and hands them to the **OS share sheet** via `navigator.share({files})` — the user picks Save to Files / AirDrop / another app, and the page stays put. Detection uses two real signals (`display-mode: standalone`, `navigator.standalone`) plus a `canShare` probe with an empty file, **never UA sniffing**; when no sheet is reachable it **falls back to the original download and says why the route changed**; cancelling in the sheet stays silent; files over 64 MiB skip in-memory buffering and use the browser's own download. **Mobile-browser web and desktop behaviour is unchanged, down to not touching the click event.**
+  - 🧪 Tests: `tests/files/file-download-share.spec.tsx` — 7 cases (shared file name and size, non-installed route, `canShare` false fallback plus notice, a throw falling back exactly once, silent cancel, oversize direct download, both paths of the viewer link).
+  - 📚 Notes: `PATCHES.md` §6.
+
 ### v0.35.1-patched.1 (our private patch line, not published to the marketplace)
 
 - 🖐 **Long-pressing a file row now opens its row menu on touch devices**: iOS Safari never dispatches `contextmenu` for a held finger and phones have no right-click, so the row menu (copy path / reference / download / new…) was unreachable on touch. A finger held still for 480 ms now opens the very same menu through the same entry point right-click uses (`openRowMenuAt`); sliding more than 10 px counts as scrolling and cancels the press; the click iOS fires after a successful long press is swallowed exactly once (flag self-resets after 800 ms), so the menu never opens together with the file. The workspace root row (which had no press listener at all) is wired too and gets its directory menu. The file-name span gains `-webkit-touch-callout: none` / `user-select: none`, otherwise the iOS text-selection callout cancels the press before the timer fires.
