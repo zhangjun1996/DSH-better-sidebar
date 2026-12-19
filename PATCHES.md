@@ -70,6 +70,14 @@ iPhone Safari：打开会话侧栏 → 手指按住某个文件名不动约半�
   `tests/contracts/`、`tests/editor/`、`tests/sidechat/`。**别做 cherry-pick，照新结构重写。**
 - **`dsh.plugin.json` 已经不存在**：版本串只在 **`package.json`**。`SIDEBAR_SERVICE_VERSION` 仍在
   `src/client/service.ts`，官方值是 `'0.35.1'`，不动它。
+  - **产物入口只剩七个，`client-registry.js` 没有了**（本轮实测：`lib/` 下只有
+    `client.js`、`client-editor.js`、`client-locale.js`、`client-mermaid.js`、`client-terminal.js`、
+    `clues.js`、`index.js`；源码与 `package.json` 里 `client-registry` 0 命中）。
+    也就是说**侧栏代码只有一份拷贝**：0.33 线当年"同一个改动要在 `client.js` 和
+    `client-registry.js` 两处都要有、少一处就假绿"的坑在新版**不存在**了
+    （本轮的长按改动在产物里只出现在 `client.js`，5 处）。
+    反过来也要注意：**别照旧习惯去 registry 里找代码**，自检脚本里那道
+    "两条通道一致"的断言在新版没有对象可断，留着会永远空转。
 - **版本锁步测试的写法变了**：现行那条在 `tests/core/service.spec.ts`，断言
   `SIDEBAR_SERVICE_VERSION === package.json.version`（**完全相等**）。我们把版本写成
   `0.35.1-patched.1`（预发布形式；不能用 `+patched`，`npm pack` 会把 build metadata 从
