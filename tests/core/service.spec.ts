@@ -612,7 +612,13 @@ describe('version and feature detection (v0.12.0)', () => {
   it('reports the plugin version in lockstep with package.json', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const pkg = JSON.parse(require('node:fs').readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }
-    expect(SIDEBAR_SERVICE_VERSION).toBe(pkg.version)
+    /* 我们私有补丁线把构建标记写进版本里（形如 `0.35.1-patched.1`）：市场清单要求精确 semver，
+       而 `npm pack` 会把 `+build` 元数据从 tarball 文件名里去掉（按文件名拼路径的用例会挂），
+       所以标记走预发布形式 `-patched.N`。锁步因此拆成两段：带标记时「去掉标记后的基线」必须等于
+       `SIDEBAR_SERVICE_VERSION`；不带标记时保持官方原来那条完全相等的断言，一字未改。 */
+    const marked = /^(.+)-patched\.[0-9]+$/u.exec(pkg.version)
+    if (marked === null) expect(SIDEBAR_SERVICE_VERSION).toBe(pkg.version)
+    else expect(marked[1]).toBe(SIDEBAR_SERVICE_VERSION)
     expect(createBetterSidebarService(createSidebarStore()).version).toBe(SIDEBAR_SERVICE_VERSION)
   })
 

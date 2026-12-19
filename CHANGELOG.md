@@ -2,6 +2,12 @@
 
 > 本文档收录 dsh-better-sidebar 的完整发布历史（最新版摘要见 [README](README_ZH.md)；同步发布于 [GitHub Releases](https://github.com/omdsh-dev/DSH-better-sidebar/releases)）。
 
+### v0.35.1-patched.1（我们私有补丁线，未发市场）
+
+- 🖐 **手机上按住文件行就能出行菜单**：iOS Safari 从不为"按住"派发 `contextmenu`，手机也没有右键，所以行菜单（复制路径 / 引用 / 下载 / 新建…）在触屏上此前根本打不开。现在按住一行不动 480 毫秒就用与右键**同一个入口**（`openRowMenuAt`）打开**同一个菜单**；手指移动超过 10 像素算滚动、取消按压；长按后 iOS 补发的那一次 click 会被吃掉一次（只吃一次、800 毫秒自动复位），所以不会"弹了菜单又打开文件"。工作区**根行**（以前它连按压监听都没有）也接上，长按拿到目录菜单。文件名一段加 `-webkit-touch-callout: none` / `user-select: none`，否则 iOS 的系统选择气泡会在计时器到点前取消按压。
+  - 🧪 测试：`tests/files/file-tree-longpress-menu.spec.tsx` 覆盖长按开菜单并按住行锚定、快速轻点不开且照旧打开文件、滚动取消、桌面右键不回归、根行长按、卸载后计时器不悬挂。
+  - 📚 说明：`PATCHES.md`（这条改动为什么需要、落在哪、怎么验、抬基线要注意什么）。
+
 ### v0.35.1
 
 - 📣 **全渠道介绍口径与插件元数据同步更新**：统一 npm（`package.json`）、GitHub About、中英文 README 以及 DSH 客户端插件市场详情页（`locale/*.json` 与 `detail/DETAIL*.md`）的描述，聚焦 **better**-sidebar「开箱即用的全能开发工作台、高度可自定义、任意标签页随时退回官方版」定位，并补齐 v0.35 全套功能说明与客户端界面安装指引。

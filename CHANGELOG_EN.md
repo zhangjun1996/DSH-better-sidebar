@@ -4,6 +4,12 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
+### v0.35.1-patched.1 (our private patch line, not published to the marketplace)
+
+- 🖐 **Long-pressing a file row now opens its row menu on touch devices**: iOS Safari never dispatches `contextmenu` for a held finger and phones have no right-click, so the row menu (copy path / reference / download / new…) was unreachable on touch. A finger held still for 480 ms now opens the very same menu through the same entry point right-click uses (`openRowMenuAt`); sliding more than 10 px counts as scrolling and cancels the press; the click iOS fires after a successful long press is swallowed exactly once (flag self-resets after 800 ms), so the menu never opens together with the file. The workspace root row (which had no press listener at all) is wired too and gets its directory menu. The file-name span gains `-webkit-touch-callout: none` / `user-select: none`, otherwise the iOS text-selection callout cancels the press before the timer fires.
+  - 🧪 Tests: `tests/files/file-tree-longpress-menu.spec.tsx` covers the press opening the menu anchored to the pressed row, a quick tap not opening it while the file still opens, scroll cancellation, right-click regression, the root-row press, and timers not outliving unmount.
+  - 📚 Notes: `PATCHES.md`.
+
 ### v0.35.1
 
 - 📣 **Unified positioning & package metadata refresh**: updated npm (`package.json`), GitHub About, bilingual READMEs, and the in-app DSH Plugins page (`locale/*.json`, `detail/DETAIL*.md`) around a crisp user-focused tagline — a genuinely better, out-of-the-box dev workbench for DeepSeek Harness, deeply customizable with one-click fallback to official tabs — and added the in-app GUI installation guide.
