@@ -68,7 +68,7 @@ iPhone Safari：打开会话侧栏 → 手指按住某个文件名不动约半�
 再快速点同一个文件 → 应当是打开文件、不弹菜单；按住并上下滑动列表 → 不应弹菜单。
 若长按无反应，先确认 CSS 里 `-webkit-touch-callout` 那条还在（被系统气泡取消是最常见原因）。
 
-## 4. 抬基线注意事项（本轮实测发现，下次照这份做）
+## 4. 抬基线注意事项（第十五、十六轮实测发现，下次照这份做）
 
 - **目录重构**：文件树从 `src/client/FileTree.tsx` 搬到 **`src/client/explorer/FileTree.tsx`**；
   API 在 `src/client/shell/api.ts`；CSS 从 `sidebar.module.css` 改名成
@@ -102,6 +102,19 @@ iPhone Safari：打开会话侧栏 → 手指按住某个文件名不动约半�
 - **`tests/git.spec.ts` 那条 `--end-of-options` 用例在 git 2.43 上会挂**（官方线同样挂，不是我们的问题）。
 - **`pnpm test:mount`（真实宿主挂载冒烟）本机没跑过**：没有浏览器/Chromium 挂载环境。
   这一轮改的是文件树的承载面，按 AGENTS.md 属于"必跑 `test:mount`"的范围 → **登记为未验证**。
+
+- **`pnpm test` 不给 spec 做类型检查**：spec 里类型写错，全量测试照样全绿；只有
+  `pnpm run typecheck` / `build` 会揭。第十六轮就被揭过两处（事件参数用了 DOM 的 `MouseEvent`
+  而不是 React 的；`DownloadLink` 的 `children` 是必填属性，不能用 `createElement` 第三参）。
+  ⇒ 每条改动都要单独看 typecheck 的报错清单，并跟"官方自带那一条"逐字对比，别只看 test。
+- **皮肤有契约门禁**：`tests/contracts/ui-consistency.spec.ts` 卡 CSS 里的 `box-shadow`
+  （只许 `none` / `inset…` / `var(--dsw-shadow-lv2|lv3)` / `var(--ds-sidebar-shadow-floating|popover)`），
+  还卡自定义属性前缀（只许 `--dsw-`/`--ds-`/`--dsh-`）。手写阴影会被挡下（本轮就被挡过一次）。
+- **词典键集相等有守卫**：`tests/contracts/locales.spec.ts` 要求 zh/en 与六份懒加载词典
+  （`src/client/locales/{de,es,fr,ja,pt,ru}.ts`）键集**完全相等**。加一个键＝改八处。
+- **下载出口是单点**：`ui/kit.tsx` 的 `DownloadLink` 是全站唯一的下载锚点（注释里写着"四个界面
+  以前各自切过这份配方"），行菜单那条走 `explorer/FileTree.tsx` 的 `downloadFile`。
+  要改下载行为就改 `shell/file-download.ts` 一处，别在查看器里复制锚点。
 
 ## 5. 已验收 / 未验收
 
