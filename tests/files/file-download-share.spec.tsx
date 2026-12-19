@@ -16,7 +16,7 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
+import { createElement, type MouseEvent as ReactMouseEvent } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { FileTree } from '../../src/client/explorer/FileTree.tsx'
@@ -285,14 +285,17 @@ describe('装机版单文件下载走系统分享面板', () => {
     const root: Root = createRoot(container)
     let prevented: boolean | undefined
     const render = (): void => {
+      // `DownloadLink` 把 children 声明成必填属性，所以 children 写进 props 里，
+      // 不用 createElement 的第三参（那种写法在这里过不了 tsc）。
       root.render(createElement(DownloadLink, {
         href: '/sidebar/file/report.pdf',
-        onClick: (event: MouseEvent) => {
-          fileDownloadClick(scope, '/tmp/report.pdf')(event as never)
+        children: 'Download to view',
+        onClick: (event: ReactMouseEvent<HTMLAnchorElement>) => {
+          fileDownloadClick(scope, '/tmp/report.pdf')(event)
           // 处理完之后再读：装机版应当已经 defaultPrevented，网页版应当没有。
           prevented = event.defaultPrevented
         },
-      }, 'Download to view'))
+      }))
     }
 
     env.standalone = true
